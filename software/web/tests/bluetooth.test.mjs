@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { setImmediate as nextTick } from 'node:timers/promises';
 import {
   BLE_API,
@@ -14,11 +14,23 @@ import {
 import { BluetoothTransport, connectBluetooth } from '../src/device/bluetooth.mjs';
 import { DeviceSession, deviceTransportType, request, setDeviceTransport } from '../src/device/transport.mjs';
 
+/**
+ * The in-tree firmware header, or the pinned copy fetched by
+ * software/android/scripts/fetch-upstream.sh. Files taken from the release pin
+ * live under .cache/upstream.
+ */
+function source(relative) {
+  for (const base of ['../../../firmware/', '../../../.cache/upstream/firmware/']) {
+    const url = new URL(base + relative, import.meta.url);
+    if (existsSync(url)) {
+      return url;
+    }
+  }
+  throw new Error(`no firmware/${relative}; run software/android/scripts/fetch-upstream.sh`);
+}
+
 test('BLE operation IDs match the firmware contract and Chameleon framing', () => {
-  const header = readFileSync(
-    new URL('../../../firmware/application/src/net/ble_api.h', import.meta.url),
-    'utf8'
-  );
+  const header = readFileSync(source('application/src/net/ble_api.h'), 'utf8');
   const operations = Object.fromEntries(
     [...header.matchAll(/BLE_API_(\w+)\s*=\s*(\d+)/g)].map(([, name, value]) => [name, Number(value)])
   );
@@ -53,10 +65,7 @@ test('BLE operation IDs match the firmware contract and Chameleon framing', () =
     CLASSIC_JOB_CANCEL: 26,
     CLASSIC_JOB_READ: 27
   });
-  const commands = readFileSync(
-    new URL('../../../firmware/application/src/data_cmd.h', import.meta.url),
-    'utf8'
-  );
+  const commands = readFileSync(source('application/src/data_cmd.h'), 'utf8');
   for (const [name, id] of [
     ['WEB_API', BLE_API.COMMAND],
     ['WEB_EVENT', BLE_API.JOB_EVENT]

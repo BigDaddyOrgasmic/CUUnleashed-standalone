@@ -1,0 +1,8 @@
+{
+  "tag": "v2.2.0",
+  "api": 1,
+  "headers": {
+    "application/src/data_cmd.h": "c10dfbe5fb2785c1f81bc1160e9207a0aeacb87e5d6bfac1c67a2da1c881b19a",
+    "application/src/net/ble_api.h": "9272c7f245fab2495596e46d4c2e614bf1a7154671a2f878903148cc8972e5e3"
+  }
+}
