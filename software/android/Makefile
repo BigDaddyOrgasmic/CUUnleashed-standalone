@@ -40,6 +40,7 @@ sdk-check:
 
 web:
 	@test -f "$(SITE)/index.html" || { echo "missing $(SITE)"; echo "run: cd $(ROOT) && ./dev build"; exit 1; }
+	node scripts/inject.mjs "$(SITE)/index.html"
 	rm -rf "$(OUT)/site"
 	python3 "$(ROOT)/resource/tools/prepare_hosted_web.py" --output "$(OUT)/site"
 

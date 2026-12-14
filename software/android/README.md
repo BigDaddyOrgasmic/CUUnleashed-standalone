@@ -24,6 +24,9 @@ revoked permission (GrapheneOS per-app toggle) degrades instead of breaking. `ma
 refuses without `CU_KEYSTORE_PASS` and never touches a device. `make install`
 and `make run` do, over adb.
 
+`make web` injects `native-bluetooth.mjs` into the page before packaging and asserts exactly one
+`app.mjs` tag, so the upstream `app.mjs` stays unpatched.
+
 ## Release identity
 
 - Package id `dev.unleashed.webapp` and app name `Unleashed` are frozen. A package change means

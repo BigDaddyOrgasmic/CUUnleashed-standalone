@@ -253,3 +253,24 @@ test('the DFU chooser accepts the CU- prefix and resolves the DFU service', asyn
   // filter; either way the name prefix is what the chooser matches on.
   assert.equal(scanFilters[0][0].namePrefix, 'CU-');
 });
+
+test('the module installs itself only when the bridge exists', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis.navigator, 'bluetooth');
+  try {
+    delete globalThis.ChameleonNative;
+    delete globalThis.navigator.bluetooth;
+    await import('../src/runtime/native-bluetooth.mjs?self=absent');
+    assert.equal(globalThis.navigator.bluetooth, undefined);
+
+    globalThis.ChameleonNative = {};
+    await import('../src/runtime/native-bluetooth.mjs?self=present');
+    assert.equal(globalThis.navigator.bluetooth?.native, true);
+  } finally {
+    delete globalThis.ChameleonNative;
+    if (descriptor) {
+      Object.defineProperty(globalThis.navigator, 'bluetooth', descriptor);
+    } else {
+      delete globalThis.navigator.bluetooth;
+    }
+  }
+});

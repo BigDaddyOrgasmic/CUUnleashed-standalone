@@ -12,8 +12,13 @@ test('the bundled app has no module waterfall and its Worker runs the core', {
 }, async (t) => {
   const html = await readFile(new URL('index.html', site), 'utf8');
 
-  assert.equal((html.match(/<script\b/g) || []).length, 1);
-  assert.match(html, /<script type="module" src="\.\/app.mjs">/);
+  const scripts = html.match(/<script\b[^>]*>/g) || [];
+  assert.equal(scripts.length, 2);
+  assert.equal(scripts.filter((tag) => /src="\.\/app\.mjs"/.test(tag)).length, 1);
+  assert.match(
+    html,
+    /<script type="module" src="\.\/native-bluetooth\.mjs"><\/script>\s*<script type="module" src="\.\/app\.mjs">/
+  );
 
   for (const name of ['app.mjs', 'worker.mjs']) {
     const metadata = JSON.parse(await readFile(new URL(`../${name}.json`, site), 'utf8'));

@@ -11,6 +11,10 @@ and battery. After a disconnection it becomes **Reconnect**.
 Normal device controls require Web API contract 1. The hosted app works directly over BLE and does not require
 the USB network connection. Safari and Firefox do not provide native Web Bluetooth.
 
+`src/runtime/native-bluetooth.mjs` is built as its own module. The Android shell injects it ahead
+of `app.mjs`; the module installs only when the `ChameleonNative` bridge exists, so a browser keeps
+its real `navigator.bluetooth` and nothing in `app.mjs` has to change.
+
 In **Device → Buttons**, assign **Open Bluetooth web app** to a short or long press
 on A or B. The Ultra then offers the web app URL as a read-only NFC tag, with all
 eight LEDs steady blue. Press either button to exit (its normal action is consumed),

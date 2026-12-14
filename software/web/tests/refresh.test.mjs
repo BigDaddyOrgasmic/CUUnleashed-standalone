@@ -162,6 +162,7 @@ test('an aborted firmware reconnect disconnects a late transport without replaci
     connect: async function () {
       return this;
     },
+    getPrimaryServices: async () => [{ getCharacteristic: async () => characteristic }],
     getPrimaryService: async () => ({ getCharacteristic: async () => characteristic }),
     disconnect() {
       this.connected = false;

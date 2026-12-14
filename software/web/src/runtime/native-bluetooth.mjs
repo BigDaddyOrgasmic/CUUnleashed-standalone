@@ -259,3 +259,9 @@ export function toBase64(bytes) {
 export function fromBase64(text) {
   return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 }
+
+// Injected as its own module in the shell, where the bridge exists. In a browser
+// the guard is false and the real navigator.bluetooth stays in place.
+if (globalThis.ChameleonNative) {
+  installNativeBluetooth();
+}

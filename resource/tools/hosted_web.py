@@ -5,8 +5,12 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-FILES = ('index.html', 'app.mjs', 'worker.mjs', 'style.css', 'favicon.svg', 'chevron-down.svg', 'ble-update.mjs')
+FILES = ('index.html', 'app.mjs', 'native-bluetooth.mjs', 'worker.mjs', 'style.css',
+         'favicon.svg', 'chevron-down.svg', 'ble-update.mjs')
 BUNDLE_FILES = (*FILES, 'sw.mjs')
+# Loaded on demand by the hosted BLE app only. Older releases and bare firmware
+# builds legitimately lack them.
+HOSTED_ONLY = ('ble-update.mjs', 'native-bluetooth.mjs')
 
 
 def markers(version, resource_base='../'):
@@ -22,7 +26,8 @@ def shell(site):
 
 def bundle(source, resource_base='../'):
     files = {name: source[name] for name in FILES if name in source}
-    if set(source) not in (set(FILES), set(FILES) - {'ble-update.mjs'}):
+    required = set(FILES) - set(HOSTED_ONLY)
+    if not required <= set(source) or set(source) - set(FILES):
         raise ValueError('Incomplete web app source')
     if b'chameleon-hosted' in files['index.html']:
         raise ValueError('Expected the original USB-served interface as input')
@@ -60,7 +65,8 @@ def archived_shell(manifest, files):
         raise ValueError('Web app needs a source commit timestamp')
     # Immutable releases published before BLE updates keep their original shell.
     names = tuple(name for name in FILES if prefix + name in files)
-    if set(names) not in (set(FILES), set(FILES) - {'ble-update.mjs'}):
+    required = set(FILES) - set(HOSTED_ONLY)
+    if not required <= set(names) or set(names) - set(FILES):
         raise ValueError('Incomplete web app bundle')
     expected = {prefix + name for name in (*names, 'sw.mjs')}
     if {name for name in files if name.startswith(prefix)} != expected:

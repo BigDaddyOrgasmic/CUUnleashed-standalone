@@ -5,3 +5,5 @@
 - Update documentation only to explain necessary usage or maintenance procedures. Do not create new documents unless explicitly requested.
 - Before every commit, review Markdown changes for reader value; remove descriptions of the work performed.
 - Keep reproducible tests in the repository; keep their one-off results out of it.
+- Do not wire the Bluetooth shim into `software/web/src/app.mjs`; the shell injects it as its own
+  module and the shim self-installs behind the `ChameleonNative` guard.
