@@ -76,6 +76,23 @@ with a release archive. USB web recovery remains accessible with **A + USB** if 
 application will not start, after the first installation below.
 [Updates and recovery →](docs/web-updates.md)
 
+## Android app
+
+The web app also runs in a small Android shell that replaces Web Bluetooth with a native
+`BluetoothGatt` bridge, because Chromium's GATT path stalls on repeated connects. Build it with
+`cd software/android && make apk`, install with `adb install -r dist/unleashed-web.apk`, or open
+the APK from a file manager (the browser path above still stalls, which is why the shell exists).
+
+- Offline build: `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` only, nothing else.
+- Online build (`make apk NETWORK=1`): adds `INTERNET` for the firmware release list. Revocable
+  per app on GrapheneOS; the page falls back to a local ZIP.
+- Verify a download: `sha256sum -c SHA256SUMS` and compare the signing certificate SHA-256 with
+  the one in `software/android/README.md`.
+- Firmware must speak the `HELLO` contract; older firmware is refused with a message.
+
+Build details: [software/android/README.md](software/android/README.md).
+Chameleon Ultra is the hardware lineage of another project; this app is not published by it.
+
 ## Native CLI
 
 Connect one device and run:

@@ -15,6 +15,9 @@ the USB network connection. Safari and Firefox do not provide native Web Bluetoo
 of `app.mjs`; the module installs only when the `ChameleonNative` bridge exists, so a browser keeps
 its real `navigator.bluetooth` and nothing in `app.mjs` has to change.
 
+On Android, Chromium's own GATT path stalls after a few connects; the Android shell exists
+because of that and is the supported path on the phone.
+
 In **Device → Buttons**, assign **Open Bluetooth web app** to a short or long press
 on A or B. The Ultra then offers the web app URL as a read-only NFC tag, with all
 eight LEDs steady blue. Press either button to exit (its normal action is consumed),

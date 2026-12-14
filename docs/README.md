@@ -4,6 +4,7 @@
 - [Browser updates and permanent recovery](web-updates.md)
 - [Native CLI](../software/rust/README.md)
 - [USB and Bluetooth web interface](../software/web/README.md)
+- [Android app](../software/android/README.md)
 - [Performance & measurements](performance.md)
 - [Release packages](releases.md)
 - [Changelog](../CHANGELOG.md)
