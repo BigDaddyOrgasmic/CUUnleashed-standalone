@@ -12,7 +12,12 @@ BUILD_TOOLS=36.0.0
 
 if ! command -v javac >/dev/null 2>&1 || [ "$(javac -version 2>&1 | sed 's/^javac //; s/\..*//')" -lt 21 ]; then
   echo "installing JDK 21"
-  sudo dnf install -y java-21-openjdk-devel
+  if command -v dnf >/dev/null 2>&1; then
+    sudo dnf install -y java-21-openjdk-devel
+  elif command -v apt-get >/dev/null 2>&1; then
+    sudo apt-get update
+    sudo apt-get install -y openjdk-21-jdk-headless
+  fi
   if [ -d /usr/lib/jvm/java-21-openjdk ]; then
     export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
     export PATH=$JAVA_HOME/bin:$PATH

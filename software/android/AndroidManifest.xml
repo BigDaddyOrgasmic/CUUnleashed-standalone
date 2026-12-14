@@ -17,7 +17,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
-        android:allowBackup="true">
+        android:allowBackup="false">
         <!-- NETWORK-META -->
 
         <activity

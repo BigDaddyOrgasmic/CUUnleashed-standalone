@@ -1,0 +1,22 @@
+#!/bin/sh
+# Release gates for a built APK. Usage: scripts/check-apk.sh dist/unleashed-web.apk <0|1>
+set -eu
+apk=$1
+network=${2:-0}
+tools=${BUILD_TOOLS:?set BUILD_TOOLS to the build-tools directory}
+
+permissions=$("$tools/aapt2" dump permissions "$apk" | grep -c '^uses-permission' || true)
+internet=$("$tools/aapt2" dump permissions "$apk" | grep -c 'permission.INTERNET' || true)
+expected=$((2 + network))
+[ "$permissions" -eq "$expected" ] || { echo "permissions: $permissions, expected $expected"; exit 1; }
+[ "$internet" -eq "$network" ] || { echo "INTERNET: $internet, expected $network"; exit 1; }
+
+exported=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -c 'android:exported.*)=true' || true)
+[ "$exported" -eq 1 ] || { echo "exported components: $exported, expected 1"; exit 1; }
+
+package=$("$tools/aapt2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+[ "$package" = 'dev.unleashed.webapp' ] || { echo "package id changed: $package"; exit 1; }
+
+size=$(wc -c < "$apk")
+[ "$size" -le 3000000 ] || { echo "APK is $size bytes, budget 3000000"; exit 1; }
+echo "apk gates ok: $permissions permissions, package $package, $size bytes"

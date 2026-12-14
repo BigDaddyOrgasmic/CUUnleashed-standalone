@@ -22,6 +22,8 @@ VERSION_NAME ?= 1.0
 # 0 builds the offline shell (no network permission). 1 adds INTERNET and shows
 # the release list; the page still gates on reachability at runtime.
 NETWORK ?= 0
+# 1 marks the APK debuggable and enables WebView debugging in the app.
+DEBUG ?= 0
 
 OUT := .build
 TARGET := $(if $(filter 1,$(NETWORK)),unleashed-web-online.apk,unleashed-web.apk)
@@ -29,7 +31,7 @@ SITE := $(ROOT)/.cache/web/assets/site
 ASSETS := assets/www
 DIST := dist
 
-.PHONY: all sdk-check web assets gen classes dex package apk install run clean keystore
+.PHONY: all sdk-check web assets gen classes dex package apk check-apk install run clean keystore
 
 all: apk
 
@@ -58,6 +60,7 @@ gen: sdk-check assets
 	"$(AAPT2)" link -o "$(OUT)/base.apk" -I "$(PLATFORM)" \
 		--manifest "$(OUT)/AndroidManifest.xml" --min-sdk-version 31 --target-sdk-version 35 \
 		--version-code "$(VERSION_CODE)" --version-name "$(VERSION_NAME)" \
+		$(if $(filter 1,$(DEBUG)),--debug-mode) \
 		--java "$(OUT)/gen" -R "$(OUT)/res.zip" -A assets --auto-add-overlay
 
 classes: gen
@@ -88,6 +91,9 @@ apk: package keystore
 		--out "$(DIST)/$(TARGET)" "$(OUT)/aligned.apk"
 	"$(APKSIGNER)" verify --print-certs "$(DIST)/$(TARGET)"
 	"$(BUILD_TOOLS)/aapt2" dump badging "$(DIST)/$(TARGET)" | head -3
+
+check-apk: apk
+	BUILD_TOOLS="$(BUILD_TOOLS)" scripts/check-apk.sh "$(DIST)/$(TARGET)" "$(NETWORK)"
 
 install: apk
 	adb install -r "$(DIST)/$(TARGET)"
