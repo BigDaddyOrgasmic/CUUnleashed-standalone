@@ -1,8 +1,8 @@
-import config from '../../config.json' with { type: 'json' };
 import { connectDfu } from '../device/dfu-bluetooth.mjs';
 import { ask } from './dialogs.mjs';
 import { updateForm, versionLabel } from './firmware-update.mjs';
 import { RECOVERY_LAYOUT } from './nordic-package.mjs';
+import { onlineBase } from '../runtime/online.mjs';
 
 // Mirrors public/update.html: both transports present the same form.
 const SHEET = `
@@ -160,7 +160,9 @@ export async function bleFirmwareUpdate({ transport, signal, beforeDfu = () => {
     });
 
   const stop = updateForm($, {
-    base: document.querySelector('meta[name="chameleon-resources"]')?.content ?? config.baseUrl,
+    // The bundled package has no update catalogue of its own, so listing
+    // releases is the one online-only path. Null means "offer a local ZIP".
+    base: await onlineBase(),
     async refresh() {
       if (!live()) {
         return {

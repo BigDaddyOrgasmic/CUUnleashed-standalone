@@ -58,6 +58,7 @@ final class BleBridge {
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
     private final Map<String, Integer> pendingConnectId = new ConcurrentHashMap<>();
     private final DeviceChooser chooser;
+    private final boolean network;
 
     private static final class Client {
         BluetoothGatt gatt;
@@ -69,9 +70,10 @@ final class BleBridge {
         Runnable timeout;
     }
 
-    BleBridge(Activity activity, WebView webView) {
+    BleBridge(Activity activity, WebView webView, boolean network) {
         this.activity = activity;
         this.webView = webView;
+        this.network = network;
         this.chooser = new DeviceChooser(activity);
     }
 
@@ -118,6 +120,12 @@ final class BleBridge {
     @JavascriptInterface
     public void write(int id, String address, String characteristic, String data, boolean withoutResponse) {
         worker.execute(() -> writeNow(id, address, characteristic, data, withoutResponse));
+    }
+
+    /** Whether this build declares the INTERNET permission. */
+    @JavascriptInterface
+    public boolean network() {
+        return network;
     }
 
     @JavascriptInterface

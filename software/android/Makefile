@@ -19,8 +19,12 @@ KEYSTORE ?= $(HOME)/.config/chameleon-app/release.jks
 KEY_ALIAS ?= chameleon
 VERSION_CODE ?= 1
 VERSION_NAME ?= 1.0
+# 0 builds the offline shell (no network permission). 1 adds INTERNET and shows
+# the release list; the page still gates on reachability at runtime.
+NETWORK ?= 0
 
 OUT := .build
+TARGET := $(if $(filter 1,$(NETWORK)),unleashed-web-online.apk,unleashed-web.apk)
 SITE := $(ROOT)/.cache/web/assets/site
 ASSETS := assets/www
 DIST := dist
@@ -47,8 +51,11 @@ assets: web
 gen: sdk-check assets
 	mkdir -p "$(OUT)/gen"
 	"$(AAPT2)" compile --dir res -o "$(OUT)/res.zip"
+	sed -e 's|<!-- NETWORK-PERMISSION -->|$(if $(filter 1,$(NETWORK)),<uses-permission android:name="android.permission.INTERNET"/>)|' \
+		-e 's|<!-- NETWORK-META -->|<meta-data android:name="dev.unleashed.network" android:value="$(NETWORK)"/>|' \
+		AndroidManifest.xml > "$(OUT)/AndroidManifest.xml"
 	"$(AAPT2)" link -o "$(OUT)/base.apk" -I "$(PLATFORM)" \
-		--manifest AndroidManifest.xml --min-sdk-version 31 --target-sdk-version 35 \
+		--manifest "$(OUT)/AndroidManifest.xml" --min-sdk-version 31 --target-sdk-version 35 \
 		--version-code "$(VERSION_CODE)" --version-name "$(VERSION_NAME)" \
 		--java "$(OUT)/gen" -R "$(OUT)/res.zip" -A assets --auto-add-overlay
 
@@ -77,12 +84,12 @@ apk: package keystore
 	mkdir -p "$(DIST)"
 	"$(APKSIGNER)" sign --ks "$(KEYSTORE)" --ks-key-alias "$(KEY_ALIAS)" \
 		--ks-pass env:CU_KEYSTORE_PASS --key-pass env:CU_KEYSTORE_PASS \
-		--out "$(DIST)/unleashed-web.apk" "$(OUT)/aligned.apk"
-	"$(APKSIGNER)" verify --print-certs "$(DIST)/unleashed-web.apk"
-	"$(BUILD_TOOLS)/aapt2" dump badging "$(DIST)/unleashed-web.apk" | head -3
+		--out "$(DIST)/$(TARGET)" "$(OUT)/aligned.apk"
+	"$(APKSIGNER)" verify --print-certs "$(DIST)/$(TARGET)"
+	"$(BUILD_TOOLS)/aapt2" dump badging "$(DIST)/$(TARGET)" | head -3
 
 install: apk
-	adb install -r "$(DIST)/unleashed-web.apk"
+	adb install -r "$(DIST)/$(TARGET)"
 
 run: install
 	adb shell am start -n dev.unleashed.webapp/.MainActivity

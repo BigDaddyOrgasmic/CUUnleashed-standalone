@@ -8,6 +8,7 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- NETWORK-PERMISSION -->
 
     <application
         android:label="@string/app_name"
@@ -17,6 +18,7 @@
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
         android:allowBackup="true">
+        <!-- NETWORK-META -->
 
         <activity
             android:name=".MainActivity"

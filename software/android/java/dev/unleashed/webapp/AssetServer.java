@@ -21,7 +21,7 @@ final class AssetServer {
     static final String PREFIX = "/www/";
 
     private static final String CSP =
-            "default-src 'self'; connect-src 'self'; worker-src 'self' blob:; "
+            "default-src 'self'; connect-src 'self' https://cu.737478.xyz; worker-src 'self' blob:; "
                     + "script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
                     + "img-src 'self' data: blob:; base-uri 'self'; frame-ancestors 'none'";
 

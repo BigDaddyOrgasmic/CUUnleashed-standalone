@@ -274,6 +274,12 @@ export function updateForm($, driver) {
     catalogue = undefined;
     $('source').replaceChildren(new Option('Loading…', ''));
     $('version').replaceChildren();
+    if (driver.base === null) {
+      $('source').replaceChildren(new Option('Offline', ''));
+      $('release').textContent = 'Offline: choose a local Nordic ZIP.';
+      updateControls();
+      return;
+    }
     $('release').textContent = 'Loading releases…';
     updateControls();
     try {

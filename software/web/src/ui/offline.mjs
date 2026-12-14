@@ -8,7 +8,10 @@ export function offlineView(isBusy) {
   let preparation;
   let message = '';
 
+  // With bundled assets the page always works offline; the cache only matters
+  // when the shell came from a network origin.
   const section = $('offline-resources');
+  section.hidden = !!globalThis.ChameleonNative;
   const status = $('offline-state');
   const prepare = $('offline-prepare');
   const stop = $('offline-stop');

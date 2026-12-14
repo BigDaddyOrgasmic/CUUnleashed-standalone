@@ -13,9 +13,13 @@ when `window.ChameleonNative` exists; in a desktop browser the same bundle keeps
 cd ../.. && ./dev cdn                     # rebuild .cache/web after any change in software/web
 cd software/android
 export CU_KEYSTORE_PASS=...               # first `make apk` creates ~/.config/chameleon-app/release.jks
-make apk                                  # dist/unleashed-web.apk
+make apk                                  # offline build, dist/unleashed-web.apk
+make apk NETWORK=1                        # adds INTERNET, dist/unleashed-web-online.apk
 adb install -r dist/unleashed-web.apk
 ```
 
-`make apk` refuses without `CU_KEYSTORE_PASS` and never touches a device. `make install`
+The offline build declares no network permission. The online build adds INTERNET so the
+release list can load; the page still probes reachability and falls back to a local ZIP, so a
+revoked permission (GrapheneOS per-app toggle) degrades instead of breaking. `make apk`
+refuses without `CU_KEYSTORE_PASS` and never touches a device. `make install`
 and `make run` do, over adb.

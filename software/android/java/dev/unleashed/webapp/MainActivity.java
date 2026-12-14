@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageManager.NameNotFoundException;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -96,7 +97,7 @@ public final class MainActivity extends Activity {
             }
         });
 
-        ble = new BleBridge(this, webView);
+        ble = new BleBridge(this, webView, networkAllowed());
         webView.addJavascriptInterface(ble, "ChameleonNative");
         webView.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
@@ -107,6 +108,16 @@ public final class MainActivity extends Activity {
         setContentView(webView);
         requestPermissions();
         webView.loadUrl(START_URL);
+    }
+
+    private boolean networkAllowed() {
+        try {
+            return getPackageManager()
+                    .getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA)
+                    .metaData.getBoolean("dev.unleashed.network", false);
+        } catch (NameNotFoundException error) {
+            return false;
+        }
     }
 
     void save(String name, String mime, byte[] bytes) {
