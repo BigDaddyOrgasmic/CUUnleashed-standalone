@@ -1,4 +1,5 @@
 import { DEVELOPMENT, appUrl } from './runtime/environment.mjs';
+import { installNativeBluetooth } from './runtime/native-bluetooth.mjs';
 import { withRuntime } from './runtime/runtime.mjs';
 import { request, withDevice } from './device/transport.mjs';
 import { readDesfire } from './device/desfire-reader.mjs';
@@ -53,6 +54,10 @@ import {
   nickname,
   typeName
 } from './documents/slot-image.mjs';
+
+// WebView has no navigator.bluetooth; the shell supplies one over BluetoothGatt.
+// In a real browser the bridge is absent and the native Web Bluetooth is kept.
+installNativeBluetooth();
 
 const state = {
   document: null,
