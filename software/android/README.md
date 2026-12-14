@@ -2,9 +2,9 @@
 
 The web app runs unchanged in a WebView, and a native `BluetoothGatt` bridge stands in
 for Web Bluetooth (Android WebView has none, and Chromium's GATT path stalls on repeated
-connects). `software/web/src/runtime/native-bluetooth.mjs` installs a Web Bluetooth subset
-when `window.ChameleonNative` exists; in a desktop browser the same bundle keeps the real
-`navigator.bluetooth`, and on iOS Bluefy keeps working.
+connects). `make web` injects `software/web/src/runtime/native-bluetooth.mjs`, which installs a
+Web Bluetooth subset only when the `ChameleonNative` bridge exists; in a desktop browser the same
+bundle keeps the real `navigator.bluetooth`, and on iOS Bluefy keeps working.
 
 ## Build
 
@@ -47,6 +47,18 @@ after the first CI build (run `scripts/cert-sha256.sh` on the CI artefact) and k
   The workflow decodes into `$RUNNER_TEMP` and deletes it in an `always()` step.
 - `VERSION_CODE` is `1000 + github.run_number`, `VERSION_NAME` is `<upstream>-app.<n>`.
 - Losing the keystore means a different certificate and an uninstall/reinstall for every user.
+
+## Shipping
+
+| Channel | Offline build | Online build |
+| --- | --- | --- |
+| GitHub Releases | yes | yes |
+| IzzyOnDroid | no | yes |
+| F-Droid | no | yes (data merge request, needs reproducible builds) |
+
+Every release body carries: tag, source link, both hashes, certificate SHA-256, firmware floor,
+and the `CHANGELOG.md` section. IzzyOnDroid accepts self-signed APKs and a GitHub release; the
+metadata lives in its tracker, so the release just has to stay installable and documented.
 
 ## Release identity
 
