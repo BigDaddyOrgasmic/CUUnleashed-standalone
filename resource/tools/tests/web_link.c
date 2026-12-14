@@ -105,11 +105,11 @@ static bool sync_snapshot_buffer(tag_specific_type_t type, tag_data_buffer_t *bu
 static void check_ndef(void) {
     const uint8_t *memory = web_link_image.memory[0];
     const uint8_t *ndef = memory + 16;
-    const char uri[] = "seclabz.github.io/ChameleonUnleashed/app/";
+    const char uri[] = "cu.737478.xyz/app/";
     assert(!memcmp(memory + 12, (uint8_t[]){0xe1, 0x10, 0x12, 0x0f}, 4));
-    assert(ndef[0] == 3 && ndef[1] == 46 && ndef[2] == 0xd1);
-    assert(ndef[3] == 1 && ndef[4] == 42 && ndef[5] == 'U' && ndef[6] == 4);
-    assert(!memcmp(ndef + 7, uri, sizeof(uri) - 1) && ndef[48] == 0xfe);
+    assert(ndef[0] == 3 && ndef[1] == 23 && ndef[2] == 0xd1);
+    assert(ndef[3] == 1 && ndef[4] == 19 && ndef[5] == 'U' && ndef[6] == 4);
+    assert(!memcmp(ndef + 7, uri, sizeof(uri) - 1) && ndef[25] == 0xfe);
     assert(m_tag_information == (void *)&web_link_image && m_tag_type == TAG_TYPE_NTAG_213);
     assert(m_tag_information->config.mode_block_write == NFC_TAG_MF0_NTAG_WRITE_DENIED);
     assert(!memcmp(web_link_image.res_coll.uid, memory, 3));

@@ -43,7 +43,7 @@ async function dfu(page, sizes, { failCrc = false, fast = false, cancelFirst = f
       Object.defineProperty(navigator, 'bluetooth', {
         value: {
           async requestDevice(options) {
-            if (options.filters[0].services[0] !== 0xfe59 || options.filters[0].namePrefix !== 'CU-') {
+            if (options.optionalServices[0] !== 0xfe59 || options.filters[0].namePrefix !== 'CU-') {
               throw new Error('Expected Nordic DFU service');
             }
             if (cancelFirst && window.dfuTest.prompts++ === 0) {

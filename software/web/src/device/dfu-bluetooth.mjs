@@ -329,7 +329,8 @@ export async function connectDfu({
   try {
     device = await Promise.race([
       bluetooth.requestDevice({
-        filters: [{ services: [NORDIC_DFU.service], namePrefix: 'CU-' }]
+        filters: [{ namePrefix: 'CU-' }],
+        optionalServices: [NORDIC_DFU.service]
       }),
       cancelled
     ]);

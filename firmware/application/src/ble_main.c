@@ -36,7 +36,7 @@ NRF_LOG_MODULE_REGISTER();
 
 
 #define LESC_DEBUG_MODE                 0                                           /**< Set to 1 to use the LESC debug keys. The debug mode allows you to use a sniffer to inspect traffic. */
-#define LESC_MITM_NC                    1                                           /**< Use MITM (Numeric Comparison). */
+#define LESC_MITM_NC                    0                                           /**< Use MITM (Numeric Comparison). */
 
 #define SEC_PARAMS_BOND                 1                                           /**< Perform bonding. */
 #if LESC_MITM_NC
@@ -44,7 +44,7 @@ NRF_LOG_MODULE_REGISTER();
 #define SEC_PARAMS_IO_CAPABILITIES      BLE_GAP_IO_CAPS_DISPLAY_ONLY
 #else
 #define SEC_PARAMS_MITM                 0                                           /**< Man In The Middle protection required. */
-#define SEC_PARAMS_IO_CAPABILITIES      BLE_GAP_IO_CAPS_DISPLAY_ONLY
+#define SEC_PARAMS_IO_CAPABILITIES      BLE_GAP_IO_CAPS_NONE
 #endif
 #define SEC_PARAMS_LESC                 1                                           /**< LE Secure Connections pairing required. */
 #define SEC_PARAMS_KEYPRESS             0                                           /**< Keypress notifications not required. */

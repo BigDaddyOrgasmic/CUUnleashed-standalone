@@ -237,7 +237,7 @@ void tag_emulation_web_link_start(void) {
     web_link_image_t *image = &storage;
 #endif
     memcpy(image, &web_link_template, sizeof(*image));
-    static const char uri[] = "seclabz.github.io/ChameleonUnleashed/app/";
+    static const char uri[] = "cu.737478.xyz/app/";
     const uint8_t header[] = {0x03, sizeof(uri) + 4, 0xD1, 0x01, sizeof(uri), 0x55, 0x04};
     uint8_t *ndef = image->memory[4];
     memcpy(ndef, header, sizeof(header));

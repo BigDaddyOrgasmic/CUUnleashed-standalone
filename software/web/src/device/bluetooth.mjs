@@ -35,6 +35,7 @@ export class BluetoothTransport {
     this.pending = null;
     this.disconnected = () => this.disconnect(new Error('Bluetooth disconnected. Reconnect to continue.'));
     this.received = (event) => {
+      this.touch();
       try {
         for (const frame of this.decoder.push(event.target.value)) {
           if (frame.command === BLE_API.JOB_EVENT) {
@@ -105,8 +106,19 @@ export class BluetoothTransport {
     }
   }
 
+  touch() {
+    clearTimeout(this.idleTimer);
+    if (this.closed) {
+      return;
+    }
+    this.idleTimer = setTimeout(() => {
+      this.disconnect(new Error('Bluetooth idle, disconnected. Reconnect when needed.'));
+    }, this.idleMs ?? 120000);
+  }
+
   run(encode) {
     const result = this.queue.then(() => {
+      this.touch();
       if (this.closed || !this.device.gatt.connected) {
         throw new Error('Bluetooth is disconnected. Reconnect before retrying.');
       }
@@ -282,6 +294,7 @@ export class BluetoothTransport {
       return;
     }
     this.closed = true;
+    clearTimeout(this.idleTimer);
     this.job?.reject(reason);
     this.device.removeEventListener('gattserverdisconnected', this.disconnected);
     this.tx.removeEventListener('characteristicvaluechanged', this.received);
@@ -307,11 +320,39 @@ export async function connectBluetooth({
   if (!bluetooth || !globalThis.isSecureContext) {
     throw new Error('Bluetooth requires a compatible browser and HTTPS, or localhost for development.');
   }
+  // Drop stale grants first (bounded, so the click activation survives): a
+  // remembered device short-circuits the scan and reuses a cached GATT record,
+  // which is what wedges reconnects on Android.
+  await Promise.race([
+    (async () => {
+      const remembered = (await bluetooth.getDevices?.().catch(() => [])) ?? [];
+      await Promise.all(
+        remembered
+          .filter((candidate) => candidate.name?.startsWith('ChameleonUltra'))
+          .map((candidate) => candidate.forget?.().catch(() => {}))
+      );
+    })(),
+    new Promise((resolve) => setTimeout(resolve, 1000))
+  ]);
   // requestDevice must run from the click handler before any asynchronous work.
+  // namePrefix only: a service filter makes the Android scan unreliable on
+  // reconnects after a browser restart. NUS is opened up as optional instead.
   const device = await bluetooth.requestDevice({
-    filters: [{ namePrefix: 'ChameleonUltra', services: [NORDIC_UART.service] }]
+    filters: [{ namePrefix: 'ChameleonUltra' }],
+    optionalServices: [NORDIC_UART.service]
   });
-  const releaseLock = await claimBluetoothDevice(device, locks);
+  // The lock is only advisory, but it is awaited before any timeout below, so a
+  // stale holder (dead tab, page kept in memory) reads as a hung connect. Cap
+  // the wait at 4 s and keep the release for whenever the claim lands.
+  let heldRelease = null;
+  const claim = claimBluetoothDevice(device, locks).then((release) => {
+    heldRelease = release;
+  });
+  await Promise.race([claim, new Promise((resolve) => setTimeout(resolve, 4000))]);
+  claim.catch(() => {});
+  const releaseLock = () => {
+    heldRelease?.();
+  };
   let transport;
   let cancelled = false;
   let timer;
@@ -329,14 +370,53 @@ export async function connectBluetooth({
     return result;
   };
   try {
-    const setup = async () => {
+    const withTimeout = (promise, ms, message) =>
+      Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
+      ]);
+    const open = async () => {
       const server = await step(device.gatt.connect());
-      const service = await step(server.getPrimaryService(NORDIC_UART.service));
+      // Chromium can resolve connect against a cached database where the awaited
+      // service never appears. Asking for the full list first forces a discovery.
+      await step(
+        withTimeout(server.getPrimaryServices(), 6000, 'service discovery timed out').catch(() => null)
+      );
+      const service = await step(
+        withTimeout(server.getPrimaryService(NORDIC_UART.service), 6000, 'service discovery timed out')
+      );
       const rx = await step(service.getCharacteristic(NORDIC_UART.rx));
       const tx = await step(service.getCharacteristic(NORDIC_UART.tx));
       transport = new BluetoothTransport(device, rx, tx, { onDisconnect });
       transport.releaseLock = releaseLock;
-      return step(transport.initialize());
+      await step(transport.initialize());
+      // Keep no grant: the next session picks fresh instead of reusing a cached
+      // device record, which is where the reconnect failures live.
+      device.forget?.().catch(() => {});
+      // A reload keeps the old document's link alive on Android, and the new
+      // document then waits for a busy device. Drop it explicitly on unload.
+      transport.touch();
+      globalThis.addEventListener?.(
+        'pagehide',
+        () => {
+          transport?.disconnect(new Error('Page unloaded'));
+        },
+        { once: true }
+      );
+      return transport;
+    };
+    const setup = async () => {
+      try {
+        return await open();
+      } catch (error) {
+        // One forced reconnect makes Android re-discover. Anything that still
+        // fails after that is a real error and is reported to the caller.
+        if (device.gatt.connected) {
+          device.gatt.disconnect();
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return open();
+      }
     };
     return await Promise.race([
       setup(),

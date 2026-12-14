@@ -266,7 +266,7 @@ test('DFU chooser requests the bootloader service and uses its distinct identity
     }
   });
   t.after(() => session.close());
-  assert.deepEqual(chosen, [{ filters: [{ services: [0xfe59], namePrefix: 'CU-' }] }]);
+  assert.deepEqual(chosen, [{ filters: [{ namePrefix: 'CU-' }], optionalServices: [0xfe59] }]);
   assert.deepEqual(characteristics, [NORDIC_DFU.control, NORDIC_DFU.packet]);
 });
 
