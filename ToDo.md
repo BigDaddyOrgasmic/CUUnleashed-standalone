@@ -1,0 +1,145 @@
+# ToDo, official release readiness
+
+The shell works on the target phone. This list is what stands between that and something a
+stranger can install from a GitHub release without trusting a random APK. Ordered by what
+blocks a release.
+
+Current state: `software/android` (WebView shell, `BluetoothGatt` bridge), the page shim
+(`software/web/src/runtime/native-bluetooth.mjs`), online gating (`online.mjs`, `NETWORK=1`
+manifest variant), 9 + 6 + 30 node tests, and a signed APK built by a Makefile. Verified on
+GrapheneOS for first connect, connect-before-wake and force-close reconnect.
+
+## 1. Legal and provenance (blocking)
+
+- [ ] Licence the shell. The web app and firmware are GPLv3, and the APK bundles the web app,
+      so ship `software/android/LICENSE` (GPLv3) and note the licence in `README`.
+- [ ] Keep the source offer honest: the release body links the exact tag and the build
+      instructions. GPLv3 section 6 for a sideloaded binary means source or a written offer.
+- [ ] Third-party notices: the packaged CDN already carries `LICENSE` and `docs/licenses`
+      under `core/`, `hardnested/` and `tables/`. Verify they survive `prepare_hosted_web`
+      and ship a `NOTICE.md` that names the firmware fork, the web app and the MIFARE
+      dictionaries.
+- [ ] App identity: `dev.unleashed.webapp` is fixed now. Changing it later means
+      uninstall/reinstall for every user. Decide and freeze it.
+- [ ] Trademark wording: "Chameleon Ultra" belongs to the hardware lineage. Keep the app name
+      generic ("Unleashed") and state non-affiliation in `README`.
+
+## 2. Repackaging the web app with the least upstream ownership
+
+The goal is to track upstream without carrying a fork of their UI. Three routes, in
+increasing intrusion:
+
+**A. Fetch the release bundle and inject at build time (recommended).**
+Take the `-firmware-resources` asset for a pinned tag, run upstream's own
+`resource/tools/prepare_hosted_web.py`, then inject into `app/index.html`:
+
+```html
+<script type="module" src="./native-bluetooth.mjs"></script>
+```
+
+before the `app.mjs` tag, and copy `native-bluetooth.mjs` and `online.mjs` beside it. Move
+`installNativeBluetooth()` out of `app.mjs` into the shim module as a self-install guarded by
+`globalThis.ChameleonNative`, so the `app.mjs` patch disappears. Our additions stay in their
+own files and the only touched upstream artefact is a generated HTML file.
+
+- [ ] Add `scripts/inject.mjs` (one pass, idempotent, asserts exactly one `app.mjs` tag).
+- [ ] Drop the `software/web/src/app.mjs` patch once injection is in place.
+- [ ] Keep two residual source patches only if injection cannot cover them: the firmware
+      release-list gate (`ui/firmware-update.mjs`) and the Offline page hide
+      (`ui/offline.mjs`). Both can move to an injected runtime module that wraps the update
+      form and listens for DOM insertion. Track as a spike.
+
+**B. Point the WebView at the self-hosted bundle.**
+Load `https://cu.737478.xyz/app/` and inject. Needs `INTERNET`, couples every launch to a
+live host, and the shim still has to land before the page script, which a WebView injection
+cannot guarantee without an HTML stage. Keep as the fallback, not the default.
+
+**C. In-tree fork plus patch series (current).**
+Full control, heaviest rebase cost. Only worth it while the UI gates above still need source.
+
+## 3. Upstream tracking and compatibility
+
+- [ ] `upstream.json` with `tag`, `assets[].sha256` and the firmware API version.
+- [ ] `scripts/fetch-upstream.sh`: download the pinned tag's resources, verify sha256, refuse
+      a dirty tree.
+- [ ] Nightly workflow: check `SecLabz/ChameleonUnleashed` releases, open a PR that bumps
+      `upstream.json` and the version, run the gates, and nowhere auto-merge.
+- [ ] Contract gate: `software/web/tests/bluetooth.test.mjs` compares `BLE_API`/`DATA_CMD`
+      against `firmware/application/src/net/ble_api.h`. When building from a release zip only,
+      fetch or vendor that header, and fail the sync on any drift.
+- [ ] Keep the shim inert without `ChameleonNative`, so the same bundle still works in a
+      browser and in Bluefy.
+- [ ] Support floor: refuse to install updates below the firmware that speaks the HELLO
+      contract, and say so in the release notes.
+
+## 4. CI
+
+- [ ] `build.yml` on `ubuntu-24.04`, `permissions: {contents: write}`, triggered by
+      `push: tags: app-v*` and `workflow_dispatch`.
+- [ ] Steps: checkout, Temurin 21, `android-actions/setup-android`,
+      `sdkmanager "platforms;android-35" "build-tools;36.0.0"`, rustup + `wasm32` + zopfli,
+      then `./dev cdn` and `make apk` for both `NETWORK` values.
+- [ ] Gates in CI: the node suites, `aapt2 dump permissions` (offline variant must show no
+      `INTERNET`), APK size budget, `apksigner verify`, `versionCode` strictly increasing.
+- [ ] Upload `unleashed-web.apk`, `unleashed-web-online.apk`, `SHA256SUMS`, the mapping of
+      hashes to commits, and the matching `cdn` zip.
+- [ ] Pin the build-tools and the Rust toolchain in the workflow, not `latest`.
+- [ ] Cache `~/.cargo`, `software/web/node_modules` and the SDK to keep a run under ten
+      minutes.
+
+## 5. Signing
+
+- [ ] Release keystore offline, 4096-bit RSA, 10000 days, two encrypted backups plus a paper
+      copy of the passphrase. The existing `~/.config/chameleon-app/release.jks` is dev-tier.
+- [ ] CI secrets: `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASS`, `KEY_ALIAS`. Decode into
+      `$RUNNER_TEMP`, delete in `always()`.
+- [ ] `versionCode` = `1000 + github.run_number`, `versionName` = `<upstream>-app.<n>`.
+- [ ] Publish the signing certificate SHA-256 in `README` and in every release body, next to
+      each APK hash.
+- [ ] Decide one package id per channel. The offline and online builds currently share
+      `dev.unleashed.webapp`, so they overwrite each other cleanly, which is what we want on
+      a phone but not for two store listings.
+
+## 6. Distribution
+
+- [ ] GitHub Releases is the baseline: tag, notes, both APKs, hashes.
+- [ ] IzzyOnDroid: accepts self-signed APKs and GitHub releases, cheapest route to a repo
+      users can add in an F-Droid client.
+- [ ] F-Droid: needs reproducible builds and a data merge request. The web bundle and the
+      hardnested table make byte-reproducibility work; budget for it.
+- [ ] Which variant ships where: stores get the online build (permission is visible and
+      revocable), GitHub offers both. Write it down.
+- [ ] Optional update check in the online build against the GitHub releases API, with a
+      dismissible prompt and no auto-download.
+
+## 7. Hardening
+
+- [ ] `setWebContentsDebuggingEnabled` only on debug builds.
+- [ ] `allowBackup=false`, or a documented backup rule (settings only, no credentials).
+- [ ] Keep `usesCleartextTraffic=false`, the per-page CSP and the reserved asset origin.
+- [ ] Only `MainActivity` exported; no deep links until there is a reason.
+- [ ] `aapt2 dump badging` gate: the offline APK must stay at two permissions.
+
+## 8. Docs
+
+- [ ] `README`: screenshots, install (adb and file manager), why WebView instead of Web
+      Bluetooth, permission rationale, hash verification, firmware compatibility, build.
+- [ ] `CHANGELOG.md` per release, and the release body generated from it.
+- [ ] `software/android/README.md` stays the build doc; link it rather than duplicating.
+- [ ] State the known limitation plainly: the browser path still stalls on Chromium/Android,
+      the shell exists because of it.
+
+## 9. Before the first public release
+
+- [ ] Finish the device matrix: 5 force-stop reconnects, 3 Ultra restarts, 2 Bluetooth
+      toggles, export to Downloads, DFU over BLE, online catalogue download.
+- [ ] Run the matrix on a second phone if one is available.
+- [ ] Decide whether to offer the shell upstream as a PR. It is additive and useful there.
+- [ ] Tag `app-v1`, build in CI, install the CI artefact (not a local build) and rerun the
+      first three matrix rows.
+
+## 10. Later
+
+- [ ] Gradle/AGP conversion for IDE contributors.
+- [ ] A `versionCode`-aware in-app updater for the online build.
+- [ ] Localisation of the shell strings.
