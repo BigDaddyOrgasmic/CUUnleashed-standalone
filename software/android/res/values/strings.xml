@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unleashed</string>
+    <string name="choose_device">Select your Chameleon Ultra</string>
+    <string name="bluetooth_denied">Bluetooth permission is required to reach the Ultra.</string>
+    <string name="saved">Saved to Downloads/Chameleon</string>
+</resources>
