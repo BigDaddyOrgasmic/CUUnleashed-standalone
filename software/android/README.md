@@ -27,6 +27,27 @@ and `make run` do, over adb.
 `make web` injects `native-bluetooth.mjs` into the page before packaging and asserts exactly one
 `app.mjs` tag, so the upstream `app.mjs` stays unpatched.
 
+## Signing certificate
+
+SHA-256 of the release certificate. Every release body repeats it next to the APK hashes.
+
+    b60b1fe2eadd017099e095cb0c6186832a82624aae87f3e5672cc1301ee75985
+
+A debug build signed with the local `~/.config/chameleon-app/release.jks` has a different
+certificate; only the certificate above can update an installed release.
+
+The digest above is still the dev key. Replace it with the offline release certificate's digest
+after the first CI build (run `scripts/cert-sha256.sh` on the CI artefact) and keep it there.
+
+## Release keystore
+
+- Offline machine only: `keytool -genkeypair -keystore release.jks -alias chameleon -keyalg RSA
+  -keysize 4096 -validity 10000`. Two encrypted backups plus a paper copy of the passphrase.
+- CI secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `KEYSTORE_PASS`, `KEY_ALIAS`.
+  The workflow decodes into `$RUNNER_TEMP` and deletes it in an `always()` step.
+- `VERSION_CODE` is `1000 + github.run_number`, `VERSION_NAME` is `<upstream>-app.<n>`.
+- Losing the keystore means a different certificate and an uninstall/reinstall for every user.
+
 ## Release identity
 
 - Package id `dev.unleashed.webapp` and app name `Unleashed` are frozen. A package change means

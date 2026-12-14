@@ -17,8 +17,8 @@ APKSIGNER := $(BUILD_TOOLS)/apksigner
 
 KEYSTORE ?= $(HOME)/.config/chameleon-app/release.jks
 KEY_ALIAS ?= chameleon
-VERSION_CODE ?= 1
-VERSION_NAME ?= 1.0
+VERSION_CODE ?= 1000
+VERSION_NAME ?= 2.2.0-app.1
 # 0 builds the offline shell (no network permission). 1 adds INTERNET and shows
 # the release list; the page still gates on reachability at runtime.
 NETWORK ?= 0
@@ -85,6 +85,8 @@ keystore:
 
 apk: package keystore
 	@test -n "$$CU_KEYSTORE_PASS" || { echo "set CU_KEYSTORE_PASS"; exit 1; }
+	@echo "$(VERSION_CODE)" | grep -qxE '[0-9]+' || { echo "VERSION_CODE must be numeric"; exit 1; }
+	@echo "$(VERSION_NAME)" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+-app\.[0-9]+' || { echo "VERSION_NAME must look like 2.2.0-app.7"; exit 1; }
 	mkdir -p "$(DIST)"
 	"$(APKSIGNER)" sign --ks "$(KEYSTORE)" --ks-key-alias "$(KEY_ALIAS)" \
 		--ks-pass env:CU_KEYSTORE_PASS --key-pass env:CU_KEYSTORE_PASS \
