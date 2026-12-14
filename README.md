@@ -168,3 +168,5 @@ and retains its hardware, firmware, Python client and third-party notices.
 See [AUTHORS.md](AUTHORS.md), [LICENSE](LICENSE),
 [web dependency notices](software/web/THIRD_PARTY.txt), notices in source files
 and the [upstream wiki](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
+
+The Android shell is GPLv3 too; see [its notice](software/android/NOTICE.md).

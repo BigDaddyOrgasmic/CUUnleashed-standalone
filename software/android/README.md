@@ -23,3 +23,15 @@ release list can load; the page still probes reachability and falls back to a lo
 revoked permission (GrapheneOS per-app toggle) degrades instead of breaking. `make apk`
 refuses without `CU_KEYSTORE_PASS` and never touches a device. `make install`
 and `make run` do, over adb.
+
+## Release identity
+
+- Package id `dev.unleashed.webapp` and app name `Unleashed` are frozen. A package change means
+  uninstall/reinstall for every installed user, so it is a release event, not a cleanup.
+- Licence: GPLv3 (`LICENSE`, `NOTICE.md`). The release body carries the matching source tag and
+  the build instructions; GPLv3 section 6 means source or a written offer for every binary.
+- Shipping: GitHub Releases carries the offline and the online build. IzzyOnDroid and F-Droid
+  get the online build only, because the `INTERNET` permission is visible in the store and
+  revocable by the user.
+- Firmware floor: builds refuse to run below the firmware that answers the `HELLO` contract.
+  The release notes state the floor.
