@@ -13,7 +13,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -22,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
@@ -36,6 +39,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setDecorFitsSystemWindows(false);
         WebView.setWebContentsDebuggingEnabled(
                 (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
 
@@ -101,15 +105,45 @@ public final class MainActivity extends Activity {
 
         ble = new BleBridge(this, webView, networkAllowed());
         webView.addJavascriptInterface(ble, "ChameleonNative");
-        webView.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-            view.setPadding(0, bars.top, 0, bars.bottom);
+
+        // The page draws its own status row, so the system bars must inset the
+        // content instead of drawing over it. Padding the content root (rather
+        // than the WebView) survives layout changes and the IME.
+        FrameLayout root = new FrameLayout(this);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
+            Insets bars = bars(insets);
+            int bottom = Math.max(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom);
+            view.setPadding(bars.left, bars.top, bars.right, bottom);
             return insets;
         });
 
-        setContentView(webView);
+        setContentView(root);
+        // The page is dark: light system icons, never the light-theme defaults.
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            controller.setSystemBarsAppearance(0,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+        }
+        root.requestApplyInsets();
         requestPermissions();
         webView.loadUrl(START_URL);
+    }
+
+    /**
+     * System bars plus the cutout. Falls back to the root window when the
+     * dispatch already arrives consumed (decor fitting or a zero first pass).
+     */
+    private Insets bars(WindowInsets insets) {
+        int types = WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout();
+        Insets value = insets.getInsets(types);
+        if (value.top > 0 || value.bottom > 0) {
+            return value;
+        }
+        WindowInsets root = getWindow().getDecorView().getRootWindowInsets();
+        return root == null ? value : root.getInsets(types);
     }
 
     private boolean networkAllowed() {
