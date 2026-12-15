@@ -24,6 +24,7 @@ import { classicDictionaryKeys } from './documents/classic-document-keys.mjs';
 import { $, BLE_PAUSED_TYPES, deviceViews } from './ui/device-view.mjs';
 import { offlineView } from './ui/offline.mjs';
 import { rememberedKeysView } from './ui/remembered-keys.mjs';
+import { featureGateView } from './ui/feature-gate.mjs';
 import { decodeSlot } from './device/slots.mjs';
 import {
   blankClassic,
@@ -66,6 +67,7 @@ let toastTimer;
 let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
+const featureGate = featureGateView();
 const {
   controls: studioControls,
   render,
@@ -193,6 +195,7 @@ function view(name) {
   if (name === 'device') {
     views.refresh();
     offline.refresh();
+    featureGate.refresh();
     rememberedKeys.refresh();
   }
   if (name === 'slots') {
