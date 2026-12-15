@@ -371,10 +371,7 @@ export async function connectBluetooth({
   };
   try {
     const withTimeout = (promise, ms, message) =>
-      Promise.race([
-        promise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
-      ]);
+      Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
     const open = async () => {
       const server = await step(device.gatt.connect());
       // Chromium can resolve connect against a cached database where the awaited
@@ -408,7 +405,7 @@ export async function connectBluetooth({
     const setup = async () => {
       try {
         return await open();
-      } catch (error) {
+      } catch {
         // One forced reconnect makes Android re-discover. Anything that still
         // fails after that is a real error and is reported to the caller.
         if (device.gatt.connected) {

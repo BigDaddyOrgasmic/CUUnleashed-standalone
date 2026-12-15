@@ -46,7 +46,9 @@ function fakeBridge({ name = 'ChameleonUltra', dfu = false, respond = () => null
         );
         return;
       }
-      queueMicrotask(() => globalThis.__chameleonNative.resolve(id, { ok: true, value: { id: bridge.device, name } }));
+      queueMicrotask(() =>
+        globalThis.__chameleonNative.resolve(id, { ok: true, value: { id: bridge.device, name } })
+      );
     },
 
     connect(id) {
@@ -69,11 +71,11 @@ function fakeBridge({ name = 'ChameleonUltra', dfu = false, respond = () => null
               { uuid: NUS.rx, properties: 0x04 },
               { uuid: NUS.tx, properties: 0x10 }
             ],
-            '0000180a-0000-1000-8000-00805f9b34fb': [{ uuid: '00002a29-0000-1000-8000-00805f9b34fb', properties: 0x02 }]
+            '0000180a-0000-1000-8000-00805f9b34fb': [
+              { uuid: '00002a29-0000-1000-8000-00805f9b34fb', properties: 0x02 }
+            ]
           };
-      queueMicrotask(() =>
-        globalThis.__chameleonNative.resolve(id, { ok: true, value: { services } })
-      );
+      queueMicrotask(() => globalThis.__chameleonNative.resolve(id, { ok: true, value: { services } }));
     },
 
     disconnect() {
@@ -176,7 +178,10 @@ test('the untouched connectBluetooth initializes over the native bridge', async 
   // acknowledged writes are attempted.
   assert(writes.length > 0);
   assert(writes.every((write) => write.withoutResponse === true));
-  assert.deepEqual(writes.map((write) => write.uuid), writes.map(() => NUS.rx));
+  assert.deepEqual(
+    writes.map((write) => write.uuid),
+    writes.map(() => NUS.rx)
+  );
 });
 
 test('frame fragmentation reassembles across notifications', async (t) => {

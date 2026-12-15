@@ -10,7 +10,11 @@ const TIMEOUT_MS = 4000;
 /**
  * @param {{fetchImpl?: typeof fetch, onLine?: boolean, timeout?: number}} [options]
  */
-export async function reachable({ fetchImpl = globalThis.fetch, onLine = globalThis.navigator?.onLine, timeout = TIMEOUT_MS } = {}) {
+export async function reachable({
+  fetchImpl = globalThis.fetch,
+  onLine = globalThis.navigator?.onLine,
+  timeout = TIMEOUT_MS
+} = {}) {
   // An offline build has no INTERNET permission; GrapheneOS can also revoke it.
   if (globalThis.ChameleonNative?.network?.() === false) {
     return false;
