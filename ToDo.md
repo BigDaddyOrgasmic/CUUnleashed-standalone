@@ -140,6 +140,8 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 10. Later
 
+- [ ] Un-gate remembered tag keys once a real function sits behind the experimental switch. The
+      switch exists to prove the mechanism today; remembered keys are not experimental in spirit.
 - [ ] Gradle/AGP conversion for IDE contributors.
 - [ ] A `versionCode`-aware in-app updater for the online build.
 - [ ] Localisation of the shell strings.
