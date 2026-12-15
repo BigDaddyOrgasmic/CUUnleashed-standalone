@@ -18,6 +18,12 @@ its real `navigator.bluetooth` and nothing in `app.mjs` has to change.
 On Android, Chromium's own GATT path stalls after a few connects; the Android shell exists
 because of that and is the supported path on the phone.
 
+## Experimental features
+
+The Device page has an off-by-default switch (`src/runtime/features.mjs`). Functions added behind
+it read `experimental()` and stay hidden while it is off, so a fresh install behaves like stock.
+The switch is app-local and never touches the Ultra.
+
 In **Device → Buttons**, assign **Open Bluetooth web app** to a short or long press
 on A or B. The Ultra then offers the web app URL as a read-only NFC tag, with all
 eight LEDs steady blue. Press either button to exit (its normal action is consumed),
