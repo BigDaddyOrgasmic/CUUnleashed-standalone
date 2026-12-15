@@ -82,16 +82,19 @@ export function deviceViews({
       : 0;
   }
 
+  // The chooser is a browser popup in a browser and our own dialog in the shell.
+  const chooser = () => (globalThis.navigator?.bluetooth?.native ? 'app window' : 'browser window');
+
   function copy(current) {
     switch (current) {
       case 'connected':
         return ['Chameleon Ultra', `Connected over ${ble() ? 'Bluetooth' : 'USB'}`];
       case 'connecting':
-        return ['Connecting…', 'Choose your Ultra in the browser window.'];
+        return ['Connecting…', `Choose your Ultra in the ${chooser()}.`];
       case 'idle':
         return [
           'Connect your Ultra',
-          'Press a button on the Ultra to wake it, then choose it in the browser window.'
+          `Press a button on the Ultra to wake it, then choose it in the ${chooser()}.`
         ];
       case 'lost':
         return ['Not connected', lostReason || 'Bluetooth disconnected. Reconnect to control the device.'];
