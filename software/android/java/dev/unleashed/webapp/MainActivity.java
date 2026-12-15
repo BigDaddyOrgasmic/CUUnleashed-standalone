@@ -110,6 +110,7 @@ public final class MainActivity extends Activity {
         // content instead of drawing over it. Padding the content root (rather
         // than the WebView) survives layout changes and the IME.
         FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff0a0c11);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {

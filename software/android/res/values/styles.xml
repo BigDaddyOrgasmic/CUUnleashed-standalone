@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page is dark only (color-scheme dark, background 0a0c11). The window
+         background covers the inset strips and the first frame before paint. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#0a0c11</item>
+    </style>
+</resources>
