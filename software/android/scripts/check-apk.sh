@@ -17,6 +17,11 @@ exported=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep 
 package=$("$tools/aapt2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
 [ "$package" = 'dev.unleashed.webapp' ] || { echo "package id changed: $package"; exit 1; }
 
+flag=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" |
+  grep -A1 'dev.unleashed.network' |
+  sed -n 's/.*:value(0x[0-9a-f]*)=\([0-9]*\).*/\1/p' || true)
+[ "$flag" = "$network" ] || { echo "network meta-data: '$flag', expected '$network'"; exit 1; }
+
 size=$(wc -c < "$apk")
 [ "$size" -le 3000000 ] || { echo "APK is $size bytes, budget 3000000"; exit 1; }
 echo "apk gates ok: $permissions permissions, package $package, $size bytes"

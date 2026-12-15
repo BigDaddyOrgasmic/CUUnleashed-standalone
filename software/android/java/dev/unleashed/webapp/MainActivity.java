@@ -149,9 +149,13 @@ public final class MainActivity extends Activity {
 
     private boolean networkAllowed() {
         try {
-            return getPackageManager()
+            Bundle metaData = getPackageManager()
                     .getApplicationInfo(getPackageName(), PackageManager.GET_META_DATA)
-                    .metaData.getBoolean("dev.unleashed.network", false);
+                    .metaData;
+            // aapt2 types android:value="1" as an int, which getBoolean does not
+            // coerce, so compare the raw value instead.
+            Object flag = metaData == null ? null : metaData.get("dev.unleashed.network");
+            return "1".equals(String.valueOf(flag)) || "true".equals(String.valueOf(flag));
         } catch (NameNotFoundException error) {
             return false;
         }
