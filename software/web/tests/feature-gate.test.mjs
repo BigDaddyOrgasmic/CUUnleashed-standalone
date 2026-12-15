@@ -51,3 +51,24 @@ test('clicking flips the flag and the label', () => {
   assert.equal(store.values.get('chameleon-experimental'), '0');
   assert.equal(attributes['aria-checked'], 'false');
 });
+
+test('a consumer sees the flag change', async () => {
+  const seen = [];
+  const previous = globalThis.window;
+  globalThis.window = {
+    dispatchEvent: (event) => globalThis.window.listener?.(event),
+    addEventListener: (name, fn) => {
+      globalThis.window.listener = fn;
+    }
+  };
+  try {
+    const { toggle } = elements();
+    featureGateView({ storage: storage(), toggle, hint: { textContent: '' }, card: { hidden: true } });
+    const { onFeaturesChange } = await import('../src/runtime/features.mjs');
+    onFeaturesChange((on) => seen.push(on));
+    toggle.onclick();
+    assert.deepEqual(seen, [true]);
+  } finally {
+    globalThis.window = previous;
+  }
+});
