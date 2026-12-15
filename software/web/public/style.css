@@ -4370,3 +4370,12 @@ a {
     transition: none;
   }
 }
+
+.feature-gate {
+  display: grid;
+  gap: 6px;
+}
+
+.feature-gate .cu-hero-top {
+  align-items: center;
+}
