@@ -61,7 +61,9 @@ metadata lives in its tracker, so the release just has to stay installable and d
 ## Release identity
 
 - Package id `dev.unleashed.webapp` and app name `Unleashed` are frozen. A package change means
-  uninstall/reinstall for every installed user, so it is a release event, not a cleanup.
+  uninstall/reinstall for every installed user, so it is a release event, not a cleanup. Both
+  variants share the id on purpose: installing one replaces the other, and no channel offers the
+  two side by side.
 - Licence: GPLv3 (`LICENSE`, `NOTICE.md`). The release body carries the matching source tag and
   the build instructions; GPLv3 section 6 means source or a written offer for every binary.
 - Shipping: GitHub Releases carries the offline and the online build. IzzyOnDroid and F-Droid

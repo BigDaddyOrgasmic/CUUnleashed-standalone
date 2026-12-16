@@ -74,17 +74,17 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 4. CI
 
-- [ ] `build.yml` on `ubuntu-24.04`, `permissions: {contents: write}`, triggered by
+- [x] `build.yml` on `ubuntu-24.04`, `permissions: {contents: write}`, triggered by
       `push: tags: app-v*` and `workflow_dispatch`.
-- [ ] Steps: checkout, Temurin 21, `android-actions/setup-android`,
+- [x] Steps: checkout, Temurin 21, `android-actions/setup-android`,
       `sdkmanager "platforms;android-35" "build-tools;36.0.0"`, rustup + `wasm32` + zopfli,
       then `./dev cdn` and `make apk` for both `NETWORK` values.
-- [ ] Gates in CI: the node suites, `aapt2 dump permissions` (offline variant must show no
+- [x] Gates in CI: the node suites, `aapt2 dump permissions` (offline variant must show no
       `INTERNET`), APK size budget, `apksigner verify`, `versionCode` strictly increasing.
-- [ ] Upload `unleashed-web.apk`, `unleashed-web-online.apk`, `SHA256SUMS`, the mapping of
+- [x] Upload `unleashed-web.apk`, `unleashed-web-online.apk`, `SHA256SUMS`, the mapping of
       hashes to commits, and the matching `cdn` zip.
-- [ ] Pin the build-tools and the Rust toolchain in the workflow, not `latest`.
-- [ ] Cache `~/.cargo`, `software/web/node_modules` and the SDK to keep a run under ten
+- [x] Pin the build-tools and the Rust toolchain in the workflow, not `latest`.
+- [x] Cache `~/.cargo`, `software/web/node_modules` and the SDK to keep a run under ten
       minutes.
 
 ## 5. Signing
@@ -96,18 +96,18 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [x] `versionCode` = `1000 + github.run_number`, `versionName` = `<upstream>-app.<n>`.
 - [x] Publish the signing certificate SHA-256 in `README` and in every release body, next to
       each APK hash.
-- [ ] Decide one package id per channel. The offline and online builds currently share
+- [x] Decide one package id per channel. The offline and online builds currently share
       `dev.unleashed.webapp`, so they overwrite each other cleanly, which is what we want on
       a phone but not for two store listings.
 
 ## 6. Distribution
 
-- [ ] GitHub Releases is the baseline: tag, notes, both APKs, hashes.
-- [ ] IzzyOnDroid: accepts self-signed APKs and GitHub releases, cheapest route to a repo
+- [x] GitHub Releases is the baseline: tag, notes, both APKs, hashes.
+- [x] IzzyOnDroid: accepts self-signed APKs and GitHub releases, cheapest route to a repo
       users can add in an F-Droid client.
 - [ ] F-Droid: needs reproducible builds and a data merge request. The web bundle and the
       hardnested table make byte-reproducibility work; budget for it.
-- [ ] Which variant ships where: stores get the online build (permission is visible and
+- [x] Which variant ships where: stores get the online build (permission is visible and
       revocable), GitHub offers both. Write it down.
 - [ ] Optional update check in the online build against the GitHub releases API, with a
       dismissible prompt and no auto-download.

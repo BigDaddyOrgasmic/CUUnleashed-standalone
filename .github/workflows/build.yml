@@ -62,6 +62,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - name: Install the pinned Rust toolchain
+        run: |
+          toolchain=$(python3 -c 'import json; print(json.load(open("software/web/build-lock.json"))["rust"])')
+          rustup toolchain install "$toolchain" --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain list | grep -qx "$toolchain-x86_64-unknown-linux-gnu"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -89,7 +94,9 @@ jobs:
       - name: Python tool tests
         run: python3 -m unittest discover -s resource/tools -p 'test_*.py'
       - name: Build and inject the web bundle
-        run: cd software/web && npm ci && cd ../.. && ./dev cdn && make -C software/android web
+        run: |
+          export RUSTUP_TOOLCHAIN=$(python3 -c 'import json; print(json.load(open("software/web/build-lock.json"))["rust"])')
+          cd software/web && npm ci && cd ../.. && ./dev cdn && make -C software/android web
       - name: Node tests
         run: node --test software/web/tests/*.test.mjs software/android/scripts/inject.test.mjs
       - name: Install the SDK
