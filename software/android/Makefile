@@ -31,7 +31,7 @@ SITE := $(ROOT)/.cache/web/assets/site
 ASSETS := assets/www
 DIST := dist
 
-.PHONY: all sdk-check web assets gen classes dex package apk check-apk install run clean keystore
+.PHONY: all sdk-check test web assets gen classes dex package apk check-apk install run clean keystore
 
 all: apk
 
@@ -39,6 +39,12 @@ sdk-check:
 	@test -f "$(PLATFORM)" || { echo "missing $(PLATFORM)"; echo "run scripts/install-sdk.sh"; exit 1; }
 	@test -x "$(AAPT2)" || { echo "missing $(AAPT2)"; echo "run scripts/install-sdk.sh"; exit 1; }
 	@javac -version 2>&1 | grep -q '^javac 21\.' || { echo "need JDK 21, found '$$(javac -version 2>&1)' (JAVA_HOME=$(JAVA_HOME))"; exit 1; }
+
+test: sdk-check
+	mkdir -p "$(OUT)/test"
+	javac -source 17 -target 17 -Xlint:-options -classpath "$(PLATFORM)" -d "$(OUT)/test" \
+		java/dev/unleashed/webapp/AssetServer.java test/AssetServerTest.java
+	java -classpath "$(OUT)/test:$(PLATFORM)" dev.unleashed.webapp.AssetServerTest
 
 web:
 	@test -f "$(SITE)/index.html" || { echo "missing $(SITE)"; echo "run: cd $(ROOT) && ./dev build"; exit 1; }
@@ -94,7 +100,7 @@ apk: package keystore
 	"$(APKSIGNER)" verify --print-certs "$(DIST)/$(TARGET)"
 	"$(BUILD_TOOLS)/aapt2" dump badging "$(DIST)/$(TARGET)" | head -3
 
-check-apk: apk
+check-apk: test apk
 	BUILD_TOOLS="$(BUILD_TOOLS)" scripts/check-apk.sh "$(DIST)/$(TARGET)" "$(NETWORK)"
 
 install: apk

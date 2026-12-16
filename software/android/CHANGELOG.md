@@ -1,5 +1,11 @@
 # Android app changelog
 
+## app-v2
+
+- The page loads under the shell again when the URL is the origin root, a directory, or
+  extensionless; a miss answers 404 with a body instead of ERR_INVALID_RESPONSE.
+- Shell files are revalidated instead of cached for a year, so an app update is not masked.
+
 ## app-v1
 
 - First public build of the Unleashed shell: WebView host with a native BluetoothGatt bridge.

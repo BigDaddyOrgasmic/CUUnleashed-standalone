@@ -507,7 +507,7 @@ if (typeof document !== 'undefined' && document.getElementById('update')) {
         say('Starting the installed firmware…');
         await startApplication();
       }
-      location.href = '/';
+      location.href = new URL('index.html', document.baseURI).href;
     }
   });
 }

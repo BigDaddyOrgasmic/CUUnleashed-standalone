@@ -16,7 +16,12 @@ When merging a newer upstream tag, re-apply each row instead of taking upstream'
 ## Upstream files
 
 - `software/web/src/app.mjs` imports and refreshes the feature gate (3 lines).
-- `software/web/public/index.html` carries the experimental-feature card.
+- `software/web/public/index.html` carries the experimental-feature card and links both brand
+  marks to `./index.html` instead of a directory URL the shell has to resolve.
+- `software/web/public/update.html` uses relative asset URLs so it resolves under the app
+  directory as well as at the server root.
+- `software/web/src/ui/firmware-update.mjs` returns to the app through `document.baseURI`
+  instead of the origin root.
 - `software/web/public/style.css` styles that card.
 - `software/web/src/ui/device-view.mjs` says "app window" when the native chooser is in use.
 - `resource/tools/hosted_web.py` lists the shim in `FILES`, tolerates either hosted-only file being
