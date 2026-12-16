@@ -11,11 +11,11 @@ GrapheneOS for first connect, connect-before-wake and force-close reconnect.
 
 ## 1. Legal and provenance (blocking)
 
-- [ ] Licence the shell. The web app and firmware are GPLv3, and the APK bundles the web app,
+- [x] Licence the shell. The web app and firmware are GPLv3, and the APK bundles the web app,
       so ship `software/android/LICENSE` (GPLv3) and note the licence in `README`.
-- [ ] Keep the source offer honest: the release body links the exact tag and the build
+- [x] Keep the source offer honest: the release body links the exact tag and the build
       instructions. GPLv3 section 6 for a sideloaded binary means source or a written offer.
-- [ ] Third-party notices: the packaged CDN already carries `LICENSE` and `docs/licenses`
+- [x] Third-party notices: the packaged CDN already carries `LICENSE` and `docs/licenses`
       under `core/`, `hardnested/` and `tables/`. Verify they survive `prepare_hosted_web`
       and ship a `NOTICE.md` that names the firmware fork, the web app and the MIFARE
       dictionaries.
@@ -42,8 +42,8 @@ before the `app.mjs` tag, and copy `native-bluetooth.mjs` and `online.mjs` besid
 `globalThis.ChameleonNative`, so the `app.mjs` patch disappears. Our additions stay in their
 own files and the only touched upstream artefact is a generated HTML file.
 
-- [ ] Add `scripts/inject.mjs` (one pass, idempotent, asserts exactly one `app.mjs` tag).
-- [ ] Drop the `software/web/src/app.mjs` patch once injection is in place.
+- [x] Add `scripts/inject.mjs` (one pass, idempotent, asserts exactly one `app.mjs` tag).
+- [x] Drop the `software/web/src/app.mjs` patch once injection is in place.
 - [ ] Keep two residual source patches only if injection cannot cover them: the firmware
       release-list gate (`ui/firmware-update.mjs`) and the Offline page hide
       (`ui/offline.mjs`). Both can move to an injected runtime module that wraps the update
@@ -59,17 +59,17 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 3. Upstream tracking and compatibility
 
-- [ ] `upstream.json` with `tag`, `assets[].sha256` and the firmware API version.
-- [ ] `scripts/fetch-upstream.sh`: download the pinned tag's resources, verify sha256, refuse
+- [x] `upstream.json` with `tag`, `assets[].sha256` and the firmware API version.
+- [x] `scripts/fetch-upstream.sh`: download the pinned tag's resources, verify sha256, refuse
       a dirty tree.
 - [ ] Nightly workflow: check `SecLabz/ChameleonUnleashed` releases, open a PR that bumps
       `upstream.json` and the version, run the gates, and nowhere auto-merge.
-- [ ] Contract gate: `software/web/tests/bluetooth.test.mjs` compares `BLE_API`/`DATA_CMD`
+- [x] Contract gate: `software/web/tests/bluetooth.test.mjs` compares `BLE_API`/`DATA_CMD`
       against `firmware/application/src/net/ble_api.h`. When building from a release zip only,
       fetch or vendor that header, and fail the sync on any drift.
-- [ ] Keep the shim inert without `ChameleonNative`, so the same bundle still works in a
+- [x] Keep the shim inert without `ChameleonNative`, so the same bundle still works in a
       browser and in Bluefy.
-- [ ] Support floor: refuse to install updates below the firmware that speaks the HELLO
+- [x] Support floor: refuse to install updates below the firmware that speaks the HELLO
       contract, and say so in the release notes.
 
 ## 4. CI
@@ -114,8 +114,8 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 7. Hardening
 
-- [ ] `setWebContentsDebuggingEnabled` only on debug builds.
-- [ ] `allowBackup=false`, or a documented backup rule (settings only, no credentials).
+- [x] `setWebContentsDebuggingEnabled` only on debug builds.
+- [x] `allowBackup=false`, or a documented backup rule (settings only, no credentials).
 - [x] Keep `usesCleartextTraffic=false`, the per-page CSP and the reserved asset origin.
 - [x] Only `MainActivity` exported; no deep links until there is a reason.
 - [x] `aapt2 dump badging` gate: the offline APK must stay at two permissions.
@@ -131,11 +131,11 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 8. Docs
 
-- [ ] `README`: screenshots, install (adb and file manager), why WebView instead of Web
+- [x] `README`: screenshots, install (adb and file manager), why WebView instead of Web
       Bluetooth, permission rationale, hash verification, firmware compatibility, build.
-- [ ] `CHANGELOG.md` per release, and the release body generated from it.
-- [ ] `software/android/README.md` stays the build doc; link it rather than duplicating.
-- [ ] State the known limitation plainly: the browser path still stalls on Chromium/Android,
+- [x] `CHANGELOG.md` per release, and the release body generated from it.
+- [x] `software/android/README.md` stays the build doc; link it rather than duplicating.
+- [x] State the known limitation plainly: the browser path still stalls on Chromium/Android,
       the shell exists because of it.
 
 ## 9. Before the first public release

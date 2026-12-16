@@ -26,7 +26,24 @@ class HostedTests(unittest.TestCase):
         for name in FILES:
             (self.site / name).write_bytes(pages.get(name, name).encode())
         self.cdn = self.root / 'resources.zip'
-        self.cdn.write_bytes(zipped(resources('pinned modules')))
+        cdn = resources('pinned modules')
+        for asset in ('hardnested', 'tables'):
+            prefix = asset + '/' + hashlib.sha256(asset.encode()).hexdigest() + '/'
+            cdn[prefix + 'manifest.json'] = b'{"version":1}'
+            cdn[prefix + 'module.wasm'] = asset.encode()
+            cdn[prefix + 'LICENSE'] = b'license'
+        for name in list(cdn):
+            if name.endswith('/LICENSE'):
+                base = name.rsplit('/', 1)[0]
+                cdn[base + '/docs/licenses/NOTICE.md'] = b'notice'
+                cdn[base + '/docs/licenses/mifare-dictionaries.txt'] = b'dictionary'
+        manifest_path = next(name for name in cdn if name.startswith('releases/'))
+        manifest = json.loads(cdn.pop(manifest_path))
+        manifest['resources'] = [{'path': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                                 for name, data in cdn.items() if not name.startswith('releases/')]
+        data = json.dumps(manifest).encode()
+        cdn['releases/' + hashlib.sha256(data).hexdigest() + '.json'] = data
+        self.cdn.write_bytes(zipped(cdn))
         self.output = self.root / 'output'
 
     def test_complete_shell_manifest_and_isolated_resources(self):
@@ -48,6 +65,11 @@ class HostedTests(unittest.TestCase):
         self.assertIn('src="./native-bluetooth.mjs"', (self.output / 'app/index.html').read_text())
         self.assertTrue((self.output / '.nojekyll').exists())
         self.assertTrue(any((self.output / 'core').rglob('*.wasm')))
+        # GPL and dictionary notices must survive packaging under every asset.
+        for asset in ('core', 'hardnested', 'tables'):
+            self.assertTrue(any((self.output / asset).rglob('LICENSE')), asset)
+            self.assertTrue(any((self.output / asset).rglob('docs/licenses/NOTICE.md')), asset)
+            self.assertTrue(any((self.output / asset).rglob('docs/licenses/mifare-dictionaries.txt')), asset)
 
     def test_corrupt_resources_or_incomplete_shell_leave_no_output(self):
         for corrupt in (True, False):
