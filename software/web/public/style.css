@@ -82,10 +82,20 @@ h2 {
 
 /* ── Shell, header, navigation ──────────────────────────────────────── */
 .shell {
+  display: flex;
+  flex-direction: column;
   width: min(100%, 720px);
   min-height: 100svh;
   margin: auto;
   padding: max(20px, env(safe-area-inset-top)) 18px calc(104px + var(--safe-bottom));
+}
+
+/* Fill the leftover height exactly; no magic chrome constants. */
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .app-header {
@@ -1146,8 +1156,9 @@ select:not([multiple]) {
 /* ── Scan ───────────────────────────────────────────────────────────── */
 .scan-home {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: calc(100svh - 170px - var(--safe-bottom));
+  min-height: 0;
   padding-top: 28px;
   text-align: center;
 }
