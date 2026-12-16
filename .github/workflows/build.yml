@@ -47,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -83,6 +84,8 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
       - name: Verify the upstream pin
         run: software/android/scripts/fetch-upstream.sh
+      - name: Upstream surface
+        run: software/android/scripts/check-upstream-surface.sh
       - name: Python tool tests
         run: python3 -m unittest discover -s resource/tools -p 'test_*.py'
       - name: Build and inject the web bundle
