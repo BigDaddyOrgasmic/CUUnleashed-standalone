@@ -19,3 +19,10 @@ The app itself contains no third-party Java code: it uses framework APIs only.
 
 "Chameleon Ultra" names the hardware this app talks to. This app is not published by
 RfidResearchGroup or SecLabz.
+
+## Future sources
+
+- ChameleonUltraGUI, https://github.com/GameTec-live/ChameleonUltraGUI, GPL-3.0. Features taken
+  from it are re-implemented in the web app; vendored files or tables keep their notice here. Same
+  licence family as this repository, so a combined work is fine.
+
