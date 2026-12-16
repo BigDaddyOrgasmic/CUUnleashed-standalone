@@ -140,6 +140,11 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 ## 10. Later
 
+- [ ] Rename the public repo before opening it: `cu-unleashed` reads like the firmware fork, not
+      like an app. `CUUnleashed-standalone` or similar; a GitHub rename plus a remote update.
+- [ ] Decide the GitHub publishing scope. Everything tracked under `software/android` is source,
+      build or gate today and CI runs the gates, so a leaner GitHub needs a decision about whether
+      that repository builds the whole fork or only the shell, not a file-by-file trim.
 - [ ] Un-gate remembered tag keys once a real function sits behind the experimental switch. The
       switch exists to prove the mechanism today; remembered keys are not experimental in spirit.
 - [ ] Gradle/AGP conversion for IDE contributors.
