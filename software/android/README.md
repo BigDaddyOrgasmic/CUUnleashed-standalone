@@ -31,13 +31,10 @@ and `make run` do, over adb.
 
 SHA-256 of the release certificate. Every release body repeats it next to the APK hashes.
 
-    b60b1fe2eadd017099e095cb0c6186832a82624aae87f3e5672cc1301ee75985
+    c0ae730b97024fa44ec6a66fac5be5f72d98fb9841bd083debbbcf137f83cd0b
 
 A debug build signed with the local `~/.config/chameleon-app/release.jks` has a different
 certificate; only the certificate above can update an installed release.
-
-The digest above is still the dev key. Replace it with the offline release certificate's digest
-after the first CI build (run `scripts/cert-sha256.sh` on the CI artefact) and keep it there.
 
 ## Release keystore
 
