@@ -28,6 +28,15 @@ and `make run` do, over adb.
 packaging and asserts exactly one page module tag, so the upstream `app.mjs` and `update.html`
 stay unpatched.
 
+## Upstream pin
+
+`upstream.json` pins the upstream release plus the hashes of the two headers the contract suite
+reads. `scripts/pin-upstream.py --latest` moves the pin and recomputes the hashes, `--tag` pins an
+explicit release, and `scripts/fetch-upstream.sh` fetches and verifies the headers into
+`.cache/upstream`. The `Upstream release check` workflow does this nightly and opens a PR; nothing
+merges on its own. A bump is only complete once the matching change under `firmware/` is applied,
+and the PR body says whether the tree still differs from the pin.
+
 ## Signing certificate
 
 SHA-256 of the release certificate. Every release body repeats it next to the APK hashes.

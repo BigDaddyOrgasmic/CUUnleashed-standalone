@@ -62,7 +62,7 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [x] `upstream.json` with `tag`, `assets[].sha256` and the firmware API version.
 - [x] `scripts/fetch-upstream.sh`: download the pinned tag's resources, verify sha256, refuse
       a dirty tree.
-- [ ] Nightly workflow: check `SecLabz/ChameleonUnleashed` releases, open a PR that bumps
+- [x] Nightly workflow: check `SecLabz/ChameleonUnleashed` releases, open a PR that bumps
       `upstream.json` and the version, run the gates, and nowhere auto-merge.
 - [x] Contract gate: `software/web/tests/bluetooth.test.mjs` compares `BLE_API`/`DATA_CMD`
       against `firmware/application/src/net/ble_api.h`. When building from a release zip only,

@@ -1,0 +1,76 @@
+name: Upstream release check
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  pin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: software/web/package-lock.json
+      - name: Move the pin
+        run: software/android/scripts/pin-upstream.py --latest
+      - name: Note the change
+        id: pin
+        run: |
+          if git diff --quiet; then
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            tag=$(python3 -c 'import json; print(json.load(open("software/android/upstream.json"))["tag"])')
+            echo changed=true >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch the pinned headers
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          ALLOW_DIRTY: 1
+        run: software/android/scripts/fetch-upstream.sh
+      - name: Compare the tree with the pin
+        id: tree
+        if: steps.pin.outputs.changed == 'true'
+        run: |
+          drift=no
+          while read -r path; do
+            cmp -s "firmware/$path" ".cache/upstream/firmware/$path" \
+              || { echo "::warning file=firmware/$path::differs from the new pin"; drift=yes; }
+          done < <(python3 -c 'import json; print("\n".join(json.load(open("software/android/upstream.json"))["headers"]))')
+          echo "drift=$drift" >> "$GITHUB_OUTPUT"
+      - name: Contract suite
+        id: contract
+        if: steps.pin.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          cd software/web && npm ci
+          node --test tests/bluetooth.test.mjs
+      - name: Open the pull request
+        if: steps.pin.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: upstream/pin
+          title: "upstream: pin firmware ${{ steps.pin.outputs.tag }}"
+          commit-message: "upstream: pin firmware ${{ steps.pin.outputs.tag }}"
+          body: |
+            Automated pin move to `${{ steps.pin.outputs.tag }}`.
+
+            - Tree matches the new headers: **${{ steps.tree.outputs.drift == 'no' && 'yes' || 'no' }}**
+            - Contract suite against the in-tree headers: **${{ steps.contract.outcome }}**
+
+            Nothing merges automatically. When the tree still carries the old headers, apply the
+            upstream change under `firmware/` first.
+      - name: Fail on a red contract suite
+        if: steps.pin.outputs.changed == 'true' && steps.contract.outcome != 'success'
+        run: exit 1

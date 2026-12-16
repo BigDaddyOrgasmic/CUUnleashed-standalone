@@ -3,7 +3,8 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/../../.." && pwd)
 cd "$root"
-[ -z "$(git status --porcelain)" ] || { echo "dirty tree; commit or stash first"; exit 1; }
+[ -z "$(git status --porcelain)" ] || [ "${ALLOW_DIRTY:-0}" = 1 ] \
+  || { echo "dirty tree; commit or stash first"; exit 1; }
 
 pin=software/android/upstream.json
 tag=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag"])' "$pin")

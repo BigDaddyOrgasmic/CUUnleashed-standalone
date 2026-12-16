@@ -43,6 +43,7 @@ These are changed here too, so they are listed to keep the check honest. They be
 not to upstream, and survive a merge unchanged unless upstream adopts them.
 
 - `ToDo.md` carries the release checklist.
+- `.gitignore` carries the generated release body, certificate digest and build outputs.
 - `software/web/src/runtime/native-bluetooth.mjs` self-installs behind the bridge guard.
 - `software/web/src/runtime/online.mjs` reachability probe for the online build.
 - `software/web/src/device/bluetooth.mjs` discovery call and error binding.
