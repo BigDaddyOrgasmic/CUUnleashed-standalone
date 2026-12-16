@@ -25,6 +25,12 @@ public final class AssetServerTest {
         first("/www/app/app.mjs", "www/app/app.mjs");
         first("/www/", "www/index.html");
 
+        // Only a ".." segment is traversal; a dotted asset name is not.
+        safety("/www/app/a..b.mjs", true);
+        safety("/www/app/...", true);
+        safety("/www/app/../x", false);
+        safety("/www/app/sub/../index.html", false);
+
         if (failures > 0) {
             System.out.println(failures + " mapping(s) failed");
             System.exit(1);
@@ -43,6 +49,13 @@ public final class AssetServerTest {
         List<String> names = AssetServer.candidates(path);
         if (!names.equals(List.of(expected))) {
             fail(path, String.join(", ", expected), names);
+        }
+    }
+
+    private static void safety(String path, boolean expected) {
+        if (AssetServer.safe(path) != expected) {
+            failures++;
+            System.out.println(path + ": expected safe=" + expected);
         }
     }
 

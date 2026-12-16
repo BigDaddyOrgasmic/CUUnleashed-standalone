@@ -5,6 +5,7 @@
 - The page loads under the shell again when the URL is the origin root, a directory, or
   extensionless; a miss answers 404 with a body instead of ERR_INVALID_RESPONSE.
 - Shell files are revalidated instead of cached for a year, so an app update is not masked.
+- A path segment of `..` is still refused, but a dotted asset name such as `a..b.mjs` now resolves.
 
 ## app-v1
 

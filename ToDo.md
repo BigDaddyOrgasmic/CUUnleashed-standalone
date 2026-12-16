@@ -126,7 +126,7 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
       `a[download]` attribute. `Downloads.save()` also returns false after a successful
       `insert()` when `openOutputStream()` yields null, leaving a pending MediaStore row;
       delete the row on that path too.
-- [ ] `AssetServer.candidates()` rejects any path containing `..`, so an asset named
+- [x] `AssetServer.candidates()` rejects any path containing `..`, so an asset named
       `a..b.mjs` would 404. Match on the segment, not the substring.
 
 ## 8. Docs

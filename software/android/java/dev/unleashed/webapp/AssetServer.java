@@ -53,7 +53,7 @@ final class AssetServer {
         if (path.isEmpty()) {
             path = "/";
         }
-        if (path.contains("..")) {
+        if (!safe(path)) {
             return null;
         }
         for (String name : candidates(path)) {
@@ -64,6 +64,20 @@ final class AssetServer {
             }
         }
         return notFound();
+    }
+
+    /**
+     * True when no path segment is exactly "..". A substring test would also
+     * refuse a file like a..b.mjs; a real parent segment need not be resolved
+     * because AssetManager does not normalize.
+     */
+    static boolean safe(String path) {
+        for (String segment : path.split("/")) {
+            if (segment.equals("..")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
