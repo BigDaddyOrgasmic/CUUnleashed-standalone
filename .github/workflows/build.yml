@@ -126,6 +126,11 @@ jobs:
       - name: Release body
         run: |
           tag=${GITHUB_REF#refs/tags/}
+          export BUILD_TOOLS="$HOME/Android/sdk/build-tools/36.0.0"
+          software/android/scripts/cert-sha256.sh software/android/dist/unleashed-web.apk > cert.txt
+          cert=$(cat cert.txt)
+          online=$(software/android/scripts/cert-sha256.sh software/android/dist/unleashed-web-online.apk)
+          [ "$cert" = "$online" ] || { echo "APKs carry different signing certificates"; exit 1; }
           python3 - "$tag" > release-body.md <<'PY'
           import os, pathlib, sys
           tag = sys.argv[1]
@@ -133,6 +138,12 @@ jobs:
           changelog = pathlib.Path('software/android/CHANGELOG.md').read_text()
           section = changelog.split(f'## {tag}', 1)
           print(section[1].split('\n## ', 1)[0].strip() if len(section) == 2 else changelog)
+          print('\nSigning certificate SHA-256:\n```')
+          print(pathlib.Path('cert.txt').read_text().strip())
+          print('```')
+          print('\nSHA-256 of each attached file:\n```')
+          print(pathlib.Path('software/android/dist/SHA256SUMS').read_text().strip())
+          print('```')
           print(f'\nSource: https://github.com/{repo}/tree/{tag}')
           print(f'Build: https://github.com/{repo}/blob/{tag}/software/android/README.md')
           PY

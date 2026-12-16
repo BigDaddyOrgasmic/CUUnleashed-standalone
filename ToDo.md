@@ -19,9 +19,9 @@ GrapheneOS for first connect, connect-before-wake and force-close reconnect.
       under `core/`, `hardnested/` and `tables/`. Verify they survive `prepare_hosted_web`
       and ship a `NOTICE.md` that names the firmware fork, the web app and the MIFARE
       dictionaries.
-- [ ] App identity: `dev.unleashed.webapp` is fixed now. Changing it later means
+- [x] App identity: `dev.unleashed.webapp` is fixed now. Changing it later means
       uninstall/reinstall for every user. Decide and freeze it.
-- [ ] Trademark wording: "Chameleon Ultra" belongs to the hardware lineage. Keep the app name
+- [x] Trademark wording: "Chameleon Ultra" belongs to the hardware lineage. Keep the app name
       generic ("Unleashed") and state non-affiliation in `README`.
 
 ## 2. Repackaging the web app with the least upstream ownership
@@ -91,10 +91,10 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 - [ ] Release keystore offline, 4096-bit RSA, 10000 days, two encrypted backups plus a paper
       copy of the passphrase. The existing `~/.config/chameleon-app/release.jks` is dev-tier.
-- [ ] CI secrets: `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASS`, `KEY_ALIAS`. Decode into
+- [x] CI secrets: `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASS`, `KEY_ALIAS`. Decode into
       `$RUNNER_TEMP`, delete in `always()`.
-- [ ] `versionCode` = `1000 + github.run_number`, `versionName` = `<upstream>-app.<n>`.
-- [ ] Publish the signing certificate SHA-256 in `README` and in every release body, next to
+- [x] `versionCode` = `1000 + github.run_number`, `versionName` = `<upstream>-app.<n>`.
+- [x] Publish the signing certificate SHA-256 in `README` and in every release body, next to
       each APK hash.
 - [ ] Decide one package id per channel. The offline and online builds currently share
       `dev.unleashed.webapp`, so they overwrite each other cleanly, which is what we want on
@@ -116,9 +116,9 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 
 - [ ] `setWebContentsDebuggingEnabled` only on debug builds.
 - [ ] `allowBackup=false`, or a documented backup rule (settings only, no credentials).
-- [ ] Keep `usesCleartextTraffic=false`, the per-page CSP and the reserved asset origin.
-- [ ] Only `MainActivity` exported; no deep links until there is a reason.
-- [ ] `aapt2 dump badging` gate: the offline APK must stay at two permissions.
+- [x] Keep `usesCleartextTraffic=false`, the per-page CSP and the reserved asset origin.
+- [x] Only `MainActivity` exported; no deep links until there is a reason.
+- [x] `aapt2 dump badging` gate: the offline APK must stay at two permissions.
 - [x] Package `update.html` (and `update.css`) or drop the `./update` link. The tap is
       intercepted by the in-page flow, so nothing is broken today, but the page is unreachable
       from the shell if it ever is, and the file already resolves on the firmware server.

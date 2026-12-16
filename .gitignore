@@ -151,6 +151,8 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+/cert.txt
+/release-body.md
 nosetests.xml
 coverage.xml
 *.cover
