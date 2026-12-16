@@ -43,8 +43,10 @@ sdk-check:
 test: sdk-check
 	mkdir -p "$(OUT)/test"
 	javac -source 17 -target 17 -Xlint:-options -classpath "$(PLATFORM)" -d "$(OUT)/test" \
-		java/dev/unleashed/webapp/AssetServer.java test/AssetServerTest.java
+		java/dev/unleashed/webapp/AssetServer.java java/dev/unleashed/webapp/Downloads.java \
+		test/AssetServerTest.java test/DownloadsTest.java
 	java -classpath "$(OUT)/test:$(PLATFORM)" dev.unleashed.webapp.AssetServerTest
+	java -classpath "$(OUT)/test:$(PLATFORM)" dev.unleashed.webapp.DownloadsTest
 
 web:
 	@test -f "$(SITE)/index.html" || { echo "missing $(SITE)"; echo "run: cd $(ROOT) && ./dev build"; exit 1; }

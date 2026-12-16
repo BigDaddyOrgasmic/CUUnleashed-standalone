@@ -99,7 +99,7 @@ public final class MainActivity extends Activity {
 
         webView.setDownloadListener((url, userAgent, disposition, mime, length) -> {
             if (url.startsWith("blob:")) {
-                Downloads.fromBlob(this, webView, url, mime);
+                Downloads.fromBlob(webView, url, disposition, mime);
             }
         });
 

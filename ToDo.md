@@ -122,7 +122,7 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [ ] Package `update.html` (and `update.css`) or drop the `./update` link. The tap is
       intercepted by the in-page flow, so nothing is broken today, but the page is unreachable
       from the shell if it ever is, and the file already resolves on the firmware server.
-- [ ] `Downloads.nameFrom()` always returns `export.bin`: carry the real name from the
+- [x] `Downloads.nameFrom()` always returns `export.bin`: carry the real name from the
       `a[download]` attribute. `Downloads.save()` also returns false after a successful
       `insert()` when `openOutputStream()` yields null, leaving a pending MediaStore row;
       delete the row on that path too.
