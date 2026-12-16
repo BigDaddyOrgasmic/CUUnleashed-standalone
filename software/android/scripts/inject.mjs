@@ -6,19 +6,19 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
-const APP = /^([ \t]*)<script type="module" src="\.\/app\.mjs"><\/script>[ \t]*$/gm;
+const PAGE = /^([ \t]*)<script type="module" src="\.\/(app|update)\.mjs"><\/script>[ \t]*$/gm;
 const SHIM_TAG = (indent) => `${indent}<script type="module" src="./native-bluetooth.mjs"></script>`;
 
 export function inject(html) {
-  const apps = [...html.matchAll(APP)];
+  const pages = [...html.matchAll(PAGE)];
   const shims = html.includes('src="./native-bluetooth.mjs"');
-  if (shims && apps.length === 1) {
+  if (shims && pages.length === 1) {
     return { html, changed: false };
   }
-  if (apps.length !== 1) {
-    throw new Error(`expected exactly one app.mjs module tag, found ${apps.length}`);
+  if (pages.length !== 1) {
+    throw new Error(`expected exactly one page module tag, found ${pages.length}`);
   }
-  const [match] = apps;
+  const [match] = pages;
   const tag = `${SHIM_TAG(match[1])}\n`;
   return { html: html.slice(0, match.index) + tag + html.slice(match.index), changed: true };
 }
@@ -26,7 +26,7 @@ export function inject(html) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [target] = process.argv.slice(2);
   if (!target) {
-    console.error('usage: inject.mjs <path/to/index.html>');
+    console.error('usage: inject.mjs <path/to/page.html>');
     process.exit(2);
   }
   const { html, changed } = inject(await readFile(target, 'utf8'));

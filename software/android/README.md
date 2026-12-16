@@ -24,8 +24,9 @@ revoked permission (GrapheneOS per-app toggle) degrades instead of breaking. `ma
 refuses without `CU_KEYSTORE_PASS` and never touches a device. `make install`
 and `make run` do, over adb.
 
-`make web` injects `native-bluetooth.mjs` into the page before packaging and asserts exactly one
-`app.mjs` tag, so the upstream `app.mjs` stays unpatched.
+`make web` injects `native-bluetooth.mjs` into the app and firmware update pages before
+packaging and asserts exactly one page module tag, so the upstream `app.mjs` and `update.html`
+stay unpatched.
 
 ## Signing certificate
 

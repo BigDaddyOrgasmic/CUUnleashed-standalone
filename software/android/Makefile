@@ -50,7 +50,9 @@ test: sdk-check
 
 web:
 	@test -f "$(SITE)/index.html" || { echo "missing $(SITE)"; echo "run: cd $(ROOT) && ./dev build"; exit 1; }
+	@test -f "$(SITE)/update.html" || { echo "missing $(SITE)/update.html"; echo "run: cd $(ROOT) && ./dev build"; exit 1; }
 	node scripts/inject.mjs "$(SITE)/index.html"
+	node scripts/inject.mjs "$(SITE)/update.html"
 	rm -rf "$(OUT)/site"
 	python3 "$(ROOT)/resource/tools/prepare_hosted_web.py" --output "$(OUT)/site"
 

@@ -6,11 +6,16 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ('index.html', 'app.mjs', 'native-bluetooth.mjs', 'worker.mjs', 'style.css',
-         'favicon.svg', 'chevron-down.svg', 'ble-update.mjs')
+         'favicon.svg', 'chevron-down.svg', 'ble-update.mjs',
+         'update.html', 'update.css', 'update.mjs', 'update-config.mjs', 'update-sha256.mjs',
+         'update-unzip.mjs', 'nordic-package.mjs', 'firmware-catalogue.mjs',
+         'fflate.LICENSE.txt')
 BUNDLE_FILES = (*FILES, 'sw.mjs')
 # Loaded on demand by the hosted BLE app only. Older releases and bare firmware
 # builds legitimately lack them.
-HOSTED_ONLY = ('ble-update.mjs', 'native-bluetooth.mjs')
+HOSTED_ONLY = ('ble-update.mjs', 'native-bluetooth.mjs', 'update.html', 'update.css',
+               'update.mjs', 'update-config.mjs', 'update-sha256.mjs', 'update-unzip.mjs',
+               'nordic-package.mjs', 'firmware-catalogue.mjs', 'fflate.LICENSE.txt')
 
 
 def markers(version, resource_base='../'):

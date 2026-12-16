@@ -91,7 +91,7 @@ jobs:
       - name: Build and inject the web bundle
         run: cd software/web && npm ci && cd ../.. && ./dev cdn && make -C software/android web
       - name: Node tests
-        run: node --test software/web/tests/*.test.mjs
+        run: node --test software/web/tests/*.test.mjs software/android/scripts/inject.test.mjs
       - name: Install the SDK
         run: software/android/scripts/install-sdk.sh
       - name: Asset server mappings

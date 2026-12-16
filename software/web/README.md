@@ -12,8 +12,8 @@ Normal device controls require Web API contract 1. The hosted app works directly
 the USB network connection. Safari and Firefox do not provide native Web Bluetooth.
 
 `src/runtime/native-bluetooth.mjs` is built as its own module. The Android shell injects it ahead
-of `app.mjs`; the module installs only when the `ChameleonNative` bridge exists, so a browser keeps
-its real `navigator.bluetooth` and nothing in `app.mjs` has to change.
+of `app.mjs` and `update.mjs`; the module installs only when the `ChameleonNative` bridge exists, so
+a browser keeps its real `navigator.bluetooth` and nothing in `app.mjs` has to change.
 
 On Android, Chromium's own GATT path stalls after a few connects; the Android shell exists
 because of that and is the supported path on the phone.

@@ -8,6 +8,8 @@
 - A path segment of `..` is still refused, but a dotted asset name such as `a..b.mjs` now resolves.
 - Blob exports keep the download name from the content disposition instead of all landing as
   `export.bin`, and a failed write no longer leaves a pending MediaStore row.
+- The firmware update page is packaged in the shell and gets the Bluetooth shim, so the
+  `./update` link resolves even when the page script does not intercept the tap.
 
 ## app-v1
 

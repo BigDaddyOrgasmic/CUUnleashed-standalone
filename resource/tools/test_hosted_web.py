@@ -17,8 +17,14 @@ class HostedTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.site = self.root / 'input'
         self.site.mkdir()
+        pages = {
+            'index.html': '<!doctype html><head><script type="module" src="./native-bluetooth.mjs"></script>'
+                          '<script type="module" src="./app.mjs"></script></head>',
+            'update.html': '<!doctype html><head><script type="module" src="./native-bluetooth.mjs"></script>'
+                           '<script type="module" src="./update.mjs"></script></head>',
+        }
         for name in FILES:
-            (self.site / name).write_bytes(b'<!doctype html><head></head><body></body>' if name == 'index.html' else name.encode())
+            (self.site / name).write_bytes(pages.get(name, name).encode())
         self.cdn = self.root / 'resources.zip'
         self.cdn.write_bytes(zipped(resources('pinned modules')))
         self.output = self.root / 'output'
@@ -37,7 +43,9 @@ class HostedTests(unittest.TestCase):
             self.assertEqual(entry['size'], len(data))
             self.assertEqual(entry['sha256'], hashlib.sha256(data).hexdigest())
         self.assertNotIn('skipWaiting(', worker)
-        self.assertFalse((self.output / 'app/update.html').exists())
+        self.assertTrue((self.output / 'app/update.html').exists())
+        self.assertEqual({path.name for path in (self.output / 'app').iterdir()}, {*FILES, 'sw.mjs'})
+        self.assertIn('src="./native-bluetooth.mjs"', (self.output / 'app/index.html').read_text())
         self.assertTrue((self.output / '.nojekyll').exists())
         self.assertTrue(any((self.output / 'core').rglob('*.wasm')))
 

@@ -119,7 +119,7 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [ ] Keep `usesCleartextTraffic=false`, the per-page CSP and the reserved asset origin.
 - [ ] Only `MainActivity` exported; no deep links until there is a reason.
 - [ ] `aapt2 dump badging` gate: the offline APK must stay at two permissions.
-- [ ] Package `update.html` (and `update.css`) or drop the `./update` link. The tap is
+- [x] Package `update.html` (and `update.css`) or drop the `./update` link. The tap is
       intercepted by the in-page flow, so nothing is broken today, but the page is unreachable
       from the shell if it ever is, and the file already resolves on the firmware server.
 - [x] `Downloads.nameFrom()` always returns `export.bin`: carry the real name from the
