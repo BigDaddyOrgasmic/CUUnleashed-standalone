@@ -167,7 +167,7 @@ and its file evidence.
 ### F02 · Dictionary catalogue
 
 - [x] G09 F02 · Catalogue entry validation. Test first: `software/web/tests/catalogue.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`. Done when: a bad hash and a short file are rejected and a good entry parses. Commit: `feat(web): validate dictionary catalogue entries`.
-- [ ] G10 F02 · Download a dictionary into a named entry. Test first: extend `software/web/tests/dictionary.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`, `software/web/src/recovery/dictionary.mjs`. Done when: keys are deduped and persisted under `chameleon-dictionary-v2`. Commit: `feat(web): download catalogue dictionaries`.
+- [x] G10 F02 · Download a dictionary into a named entry. Test first: extend `software/web/tests/dictionary.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`, `software/web/src/recovery/dictionary.mjs`. Done when: keys are deduped and persisted under `chameleon-dictionary-v2`. Commit: `feat(web): download catalogue dictionaries`.
 - [ ] G11 F02 · Dictionary list with counts and retry. Test first: extend `software/web/tests/browser/device-settings.spec.mjs`. Files: `software/web/src/ui/device-view.mjs`, `software/web/public/index.html`. Done when: the list shows counts and a failed download offers Retry. Commit: `feat(web): pick dictionaries from the catalogue`.
 
 ## 11. Later

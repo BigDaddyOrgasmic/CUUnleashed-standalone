@@ -121,3 +121,32 @@ export async function verifiedKeys(entry, bytes) {
   }
   return parseDictionary(new TextDecoder().decode(bytes), entry.keyLength);
 }
+
+/**
+ * Fetches and verifies one entry. The fetcher may return a Response or the
+ * body bytes directly.
+ * @param {object} entry parsed entry
+ * @param {Function} [fetcher]
+ * @param {AbortSignal} [signal]
+ */
+export async function fetchEntry(entry, fetcher = globalThis.fetch, signal) {
+  if (!fetcher) {
+    throw new Error('Downloading needs a network');
+  }
+  const response = await fetcher(entry.url, { signal });
+  let bytes;
+  if (response instanceof Uint8Array) {
+    bytes = response;
+  } else if (response?.arrayBuffer) {
+    if (response.ok === false) {
+      throw new Error(`Download failed (${response.status})`);
+    }
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } else {
+    throw new Error('Download failed');
+  }
+  if (bytes.length > MAX_BYTES) {
+    throw new Error(`Dictionary is too large (over ${MAX_BYTES} bytes)`);
+  }
+  return verifiedKeys(entry, bytes);
+}
