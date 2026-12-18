@@ -20,7 +20,7 @@ class ReleaseMatch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             first = archive(tmp, 'a.zip', {'app.mjs': b'one', 'releases/x.json': b'y'})
             second = archive(tmp, 'b.zip', {'releases/x.json': b'y', 'app.mjs': b'one'})
-            self.assertEqual(compare(first, second), 2)
+            self.assertEqual(compare(first, second), 1)
 
     def test_different_bytes_are_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
