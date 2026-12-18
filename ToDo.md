@@ -164,6 +164,12 @@ and its file evidence.
 - [x] G04 F01 · Save the open Studio document to the library. Test first: extend `software/web/tests/browser/library.spec.mjs`. Files: `software/web/src/ui/library.mjs`, `software/web/src/app.mjs`. Done when: saving stores one card under the typed name and the toast names it. Commit: `feat(web): save a Studio document to the library`.
 - [x] G05 F01 · Open a saved card in Studio. Test first: extend `software/web/tests/browser/library.spec.mjs`. Files: `software/web/src/ui/library.mjs`, `software/web/src/app.mjs`. Done when: a click loads the card and a dirty document prompts before replacing. Commit: `feat(web): open a library card in Studio`.
 
+### F02 · Dictionary catalogue
+
+- [x] G09 F02 · Catalogue entry validation. Test first: `software/web/tests/catalogue.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`. Done when: a bad hash and a short file are rejected and a good entry parses. Commit: `feat(web): validate dictionary catalogue entries`.
+- [ ] G10 F02 · Download a dictionary into a named entry. Test first: extend `software/web/tests/dictionary.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`, `software/web/src/recovery/dictionary.mjs`. Done when: keys are deduped and persisted under `chameleon-dictionary-v2`. Commit: `feat(web): download catalogue dictionaries`.
+- [ ] G11 F02 · Dictionary list with counts and retry. Test first: extend `software/web/tests/browser/device-settings.spec.mjs`. Files: `software/web/src/ui/device-view.mjs`, `software/web/public/index.html`. Done when: the list shows counts and a failed download offers Retry. Commit: `feat(web): pick dictionaries from the catalogue`.
+
 ## 11. Later
 
 - [ ] Rename the public repo before opening it: `cu-unleashed` reads like the firmware fork, not
