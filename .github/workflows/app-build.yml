@@ -36,12 +36,6 @@ jobs:
   build:
     needs: meta
     runs-on: ubuntu-24.04
-    env:
-      VERSION_CODE: ${{ needs.meta.outputs.code }}
-      VERSION_NAME: ${{ needs.meta.outputs.name }}
-      CU_KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-      KEYSTORE: ${{ runner.temp }}/release.jks
     steps:
       - uses: actions/checkout@v7
         with:
