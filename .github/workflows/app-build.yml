@@ -18,6 +18,8 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
       code: ${{ steps.version.outputs.code }}
+    env:
+      VERSION_CODE: ${{ needs.meta.outputs.code }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,6 +38,8 @@ jobs:
   build:
     needs: meta
     runs-on: ubuntu-24.04
+    env:
+      VERSION_CODE: ${{ needs.meta.outputs.code }}
     steps:
       - uses: actions/checkout@v7
         with:
