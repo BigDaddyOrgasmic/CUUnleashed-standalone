@@ -48,3 +48,17 @@ not to upstream, and survive a merge unchanged unless upstream adopts them.
 - `software/web/src/runtime/online.mjs` reachability probe for the online build.
 - `software/web/src/device/bluetooth.mjs` discovery call and error binding.
 - `software/web/tests/native-bluetooth.test.mjs` covers the self-install.
+- `firmware/application/src/rfid/reader/lf/lf_t55xx.h` command 3033 version 2: flag byte, old-key tail, factory keys.
+- `firmware/application/src/rfid/reader/lf/lf_t55xx.c` unlocks a protected T55xx, blanks or sets block 7 per flag.
+- `resource/tools/build_recovery.py` adds the catalogue origin to the recovery CSP connect-src.
+- `resource/tools/test_lf_protocols.py` the T55xx programming checks moved to `test_t55xx_write.py`.
+- `resource/tools/tests/t55xx_program.c` version 2 harness plus the password scenarios.
+- `software/web/src/device/lf-program.mjs` speaks version 2 with a fallback warning on older firmware.
+- `software/web/src/ui/lf-copy.mjs` password switch in the copy dialog.
+- `software/web/src/recovery/dictionary.mjs` named dictionary store under `chameleon-dictionary-v2`.
+- `software/web/tests/serve.py` allows the catalogue origin in the test CSP.
+- `software/web/tests/lf-program.test.mjs` version 2 request and fallback expectations.
+- `software/web/tests/dictionary.test.mjs` named dictionary store checks.
+- `software/web/tests/browser/rfid-create.spec.mjs` password switch check in the copy flow.
+- `software/web/tests/browser/device-settings.spec.mjs` dictionary catalogue check.
+- `.github/workflows/on_push.yml` firmware builds on pushes only; release tags are built locally.
