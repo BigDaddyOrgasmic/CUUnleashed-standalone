@@ -86,6 +86,10 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [x] Pin the build-tools and the Rust toolchain in the workflow, not `latest`.
 - [x] Cache `~/.cargo`, `software/web/node_modules` and the SDK to keep a run under ten
       minutes.
+- [ ] Firmware releases are built locally, never by CI. Remove the `v*` tag path from `on_push.yml`
+      (firmware pipeline + `create_release`), keep the push build as a smoke test, and create the
+      release locally with `fw-release.sh`. The app still ships from CI on `app-v*`; a firmware
+      release is refused unless the app run of the same commit produced an identical web archive.
 
 ## 5. Signing
 
@@ -189,3 +193,10 @@ and its file evidence.
 - [ ] Gradle/AGP conversion for IDE contributors.
 - [ ] A `versionCode`-aware in-app updater for the online build.
 - [ ] Localisation of the shell strings.
+- [ ] Tag detector. Sweep both bands, identify the family without writing or changing the active
+      slot, and signal it on the CU (LED colour or pattern per family: Classic, Type 2, DESFire,
+      ISO15693, NFC-B, EM410x, HID Prox, ioProx, Viking, Jablotron, T55xx) and in the web app. Same
+      idea as the Flipper Zero tag detector apps. Purpose: an unknown source tag can be classified
+      before a slot type is picked, instead of guessing from a clone blink. Reuse the existing
+      `hf search` and `lf search` probes and the 14A SAK/ATQA report; an optional new
+      `SettingsButtonTagDetect` action would make it usable without a phone.
