@@ -3,7 +3,7 @@ name: Probe trigger
 on:
   push:
     tags: ["app-v*"]
-  workflow_dispatch:
+  workflow_dispatch: {}
 
 permissions:
   contents: read
