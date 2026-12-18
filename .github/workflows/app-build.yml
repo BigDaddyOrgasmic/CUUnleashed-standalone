@@ -33,3 +33,61 @@ jobs:
           echo "code=$((1000 + ${{ github.run_number }}))" >> "$GITHUB_OUTPUT"
           echo "name=$upstream-app.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+  build:
+    needs: meta
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION_CODE: ${{ needs.meta.outputs.code }}
+      VERSION_NAME: ${{ needs.meta.outputs.name }}
+      CU_KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEYSTORE: ${{ runner.temp }}/release.jks
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;36.0.0" "platform-tools"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install the pinned Rust toolchain
+        run: |
+          toolchain=$(python3 -c 'import json; print(json.load(open("software/web/build-lock.json"))["rust"])')
+          rustup toolchain install "$toolchain" --profile minimal --target wasm32-unknown-unknown
+          rustup toolchain list | grep -qx "$toolchain-x86_64-unknown-linux-gnu"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: software/web/package-lock.json
+      - name: Install zopfli
+        run: sudo apt-get update && sudo apt-get install -y zopfli
+      - name: Cache cargo and the SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo
+            ~/Android/sdk
+          key: android-${{ runner.os }}-${{ hashFiles('software/web/build-lock.json') }}
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+      - name: Verify the upstream pin
+        run: software/android/scripts/fetch-upstream.sh
+      - name: Upstream surface
+        run: software/android/scripts/check-upstream-surface.sh
