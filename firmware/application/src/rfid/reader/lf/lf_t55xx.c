@@ -126,6 +126,34 @@ static uint8_t encode_image(uint16_t type, uint8_t clock, const uint8_t *data,
     }
 }
 
+static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u};
+
+/* The password command opens a protected tag; a full snapshot confirms it. */
+static bool try_password(uint32_t key, t55xx_demod_t *demod) {
+    uint8_t probe[LF_T55XX_SNAPSHOT_BYTES];
+    t55xx_radio_write(7, key);
+    t55xx_demod_t next = *demod;
+    if (!snapshot(probe, &next)) {
+        return false;
+    }
+    *demod = next;
+    return true;
+}
+
+static bool unlock(const uint8_t *keys, unsigned count, t55xx_demod_t *demod) {
+    for (unsigned i = 0; i < count; i++) {
+        if (try_password(bytes_to_num(keys + i * 4, 4), demod)) {
+            return true;
+        }
+    }
+    for (unsigned i = 0; i < sizeof(FACTORY_KEYS) / sizeof(*FACTORY_KEYS); i++) {
+        if (try_password(FACTORY_KEYS[i], demod)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     uint8_t *output, uint16_t *length) {
     *length = 0;
@@ -174,27 +202,35 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
     }
     t55xx_demod_t demod;
-    (void)old_keys;
-    (void)old_count;
-    (void)new_password;
     bool detected = snapshot(output, &demod);
     *length = LF_T55XX_SNAPSHOT_BYTES;
     if (operation == 0) {
         return STATUS_LF_TAG_OK;
     }
     if (!detected) {
-        return STATUS_LF_TAG_NO_FOUND;
+        if (!(demod.configuration & T5577_PWD) || !unlock(old_keys, old_count, &demod)) {
+            return (demod.configuration & T5577_PWD) ? STATUS_LF_TAG_LOGIN_REQUIRED : STATUS_LF_TAG_NO_FOUND;
+        }
+        if (!snapshot(output, &demod)) {
+            return STATUS_CMD_ERR;
+        }
     }
-    /* Only the format fields change. Password and POR state are preserved;
-     * OTP, extended and answer-on-request configurations require separate tools. */
+    /* Only the format fields change. Extended, AOR and OTP configurations
+     * require separate tools. */
     if (demod.configuration & (0x20000u | 0x200u | 0x100u)) {
         return STATUS_NOT_IMPLEMENTED;
     }
-    if (demod.configuration & T5577_PWD) {
-        return STATUS_LF_TAG_LOGIN_REQUIRED;
-    }
-    const uint32_t preserved = 0xf0000000u | T5577_PWD | T5577_POR_DELAY;
+    bool set_password = (flags & LF_T55XX_FLAG_SET_PASSWORD) != 0;
+    const uint32_t preserved = 0xf0000000u | T5577_POR_DELAY;
     desired[0] = (desired[0] & ~preserved) | (demod.configuration & preserved);
+    if (set_password) {
+        desired[0] |= T5577_PWD;
+    } else {
+        desired[0] &= ~T5577_PWD;
+    }
+    uint32_t existing_password = 0;
+    bool password_readable = t55xx_radio_read(7, &demod, &existing_password);
+    uint32_t wanted_password = set_password ? new_password : 0;
     unsigned required = (1u << count) - 1;
     if ((output[2] & required) != required) {
         return STATUS_CMD_ERR;
@@ -213,6 +249,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     for (unsigned block = 0; block < count; block++) {
         unchanged &= bytes_to_num(output + 4 + block * 4, 4) == desired[block];
     }
+    unchanged &= password_readable && existing_password == wanted_password;
     output[3] = unchanged ? 1 : 0;
     output[36] = count;
     for (unsigned block = 0; block < 7; block++) {
@@ -243,10 +280,19 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
             return STATUS_CMD_ERR;
         }
     }
+    /* Block 7 lands before the configuration, so a tag that ends up protected
+     * already carries the key that reopens it. */
+    if (password_readable && existing_password != wanted_password) {
+        t55xx_radio_write(7, wanted_password);
+    }
     /* Commit the new modulation last, after checking every data block under
      * the old configuration. Never repeat a write after an uncertain result. */
     if (desired[0] != demod.configuration) {
         t55xx_radio_write(0, desired[0]);
+    }
+    if (set_password) {
+        /* The tag answers reads only in password mode from here on. */
+        t55xx_radio_write(7, wanted_password);
     }
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
     bool complete = false;

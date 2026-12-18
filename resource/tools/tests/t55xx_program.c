@@ -86,6 +86,13 @@ static void reset(void) {
  * old-key tail; a program request appends the fingerprint after it. */
 static uint8_t request[32] = {2, 1, 1, 0, 0, 0, 0, 0, 170, 0, 4, 3, 0, 255, 79, 0};
 
+static void fresh(void) {
+    reset();
+    request[1] = 1;
+    request[2] = 1;
+    request[15] = 0;
+}
+
 static void protect(uint32_t key) {
     password = key;
     memory[7] = key;
@@ -212,6 +219,70 @@ int main(void) {
     reset();
     assert(lf_t55xx_command(zero_id, sizeof(zero_id), output, &length) == STATUS_NOT_IMPLEMENTED);
     assert(writes == 0);
+
+    /* --- Password opt-in --------------------------------------------------- */
+
+    /* Nothing known and no matching factory key: the tag stays closed. */
+    fresh();
+    protect(0x12345678);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_LOGIN_REQUIRED);
+    assert(writes == 3 && !unlocked);
+
+    /* A supplied old key opens the tag, and flag 0x01 leaves block 7 blank. */
+    fresh();
+    protect(0x12345678);
+    request[15] = 1;
+    memcpy(request + 16, (uint8_t[]){0x12, 0x34, 0x56, 0x78}, 4);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 20, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 24, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[7] == 0 && (memory[0] & T5577_PWD) == 0);
+    assert(output[3] == 2);
+    assert(order[writes - 2] == 7 && order[writes - 1] == 0);
+
+    /* The factory key is tried when the caller supplies nothing. */
+    fresh();
+    protect(0x20206666);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[7] == 0);
+
+    /* Flag 0x02 sets the supplied new key and leaves the tag protected. */
+    fresh();
+    protect(0x12345678);
+    request[2] = 2;
+    request[15] = 1;
+    memcpy(request + 16, (uint8_t[]){0x12, 0x34, 0x56, 0x78}, 4);
+    memcpy(request + 20, (uint8_t[]){0xde, 0xad, 0xbe, 0xef}, 4);
+    assert(lf_t55xx_command(request, 24, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 24, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 28, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[7] == 0xdeadbeef && (memory[0] & T5577_PWD) != 0);
+    assert(output[3] == 2 && locked && unlocked);
+    /* The new key opens the tag afterwards. */
+    locked = true;
+    unlocked = false;
+    t55xx_radio_write(7, 0xdeadbeef);
+    assert(unlocked);
+
+    /* An unprotected tag takes the same flags without a login. */
+    reset();
+    request[1] = 1;
+    request[2] = 2;
+    request[15] = 0;
+    memcpy(request + 16, (uint8_t[]){0x01, 0x02, 0x03, 0x04}, 4);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 20, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 24, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[7] == 0x01020304 && (memory[0] & T5577_PWD) != 0);
+    request[2] = 1;
+    request[15] = 0;
+
     (void)protect;
     return 0;
 }
