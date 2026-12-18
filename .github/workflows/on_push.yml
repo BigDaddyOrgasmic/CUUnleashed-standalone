@@ -2,8 +2,9 @@ name: Push handler
 
 on:
   push:
-    branches-ignore:
-      - gh-pages
+    # Feature branches are built on demand; every branch push is noisy and, with
+    # a lapsed billing limit, mails a failure each time.
+    branches: [main, develop]
     tags:
       - '**'
   workflow_dispatch:
