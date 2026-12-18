@@ -36,8 +36,6 @@ jobs:
   build:
     needs: meta
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     env:
       VERSION_CODE: ${{ needs.meta.outputs.code }}
       VERSION_NAME: ${{ needs.meta.outputs.name }}
