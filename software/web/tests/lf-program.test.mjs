@@ -69,7 +69,7 @@ test('LF preparation binds source clock and fingerprint; programming checks fina
   assert.equal(plan.changes, 3);
   await programLfCopy(device, plan);
   assert.deepEqual(source, original);
-  assert.deepEqual(calls[0], [3033, [1, 1, 0, 0, 0, 0, 0, 0, 100, 32, 5, 1, 2, 3, 4, 5]]);
+  assert.deepEqual(calls[0], [3033, [2, 1, 1, 0, 0, 0, 0, 0, 100, 32, 5, 1, 2, 3, 4, 5, 0]]);
   assert.deepEqual(calls[1], [3033, [1, 2, 0, 0, 0, 0, 0, 0, 100, 32, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4]]);
 });
 
@@ -126,4 +126,88 @@ test('blank T55xx discovery and recorded chip details survive a draft without cl
   assert.deepEqual(restored.memory, []);
   doc.lf.chip[0] = -1;
   await assert.rejects(restoreDraft(serializeDraft(doc)), /LF observation/);
+});
+
+const versioned = (version, blocks = before, flags = 0) => {
+  const bytes = snapshot(blocks, flags);
+  bytes[0] = version;
+  return bytes;
+};
+
+const planReply = (version) => {
+  const bytes = reply();
+  bytes[0] = version;
+  return bytes;
+};
+
+test('the password flags and old-key tail travel only on protocol 2', async () => {
+  const calls = [];
+  const device = {
+    check() {},
+    async command(_command, data) {
+      calls.push([...data]);
+      return planReply(2);
+    }
+  };
+
+  const plan = await prepareLfCopy(device, source, {
+    setPassword: true,
+    password: 'deadbeef',
+    oldPassword: '1234 5678'
+  });
+
+  assert.equal(plan.protocol, 2);
+  assert.equal(plan.passwordSet, true);
+  assert.equal(plan.warning, undefined);
+  assert.deepEqual(calls[0].slice(0, 7), [2, 1, 2, 0, 0, 0, 0]);
+  assert.deepEqual(calls[0].slice(16), [1, 0x12, 0x34, 0x56, 0x78, 0xde, 0xad, 0xbe, 0xef]);
+  assert.equal(calls[0].length, 25);
+});
+
+test('an older firmware falls back to version 1 without a tail and warns', async () => {
+  const calls = [];
+  const device = {
+    check() {},
+    async command(_command, data) {
+      calls.push([...data]);
+      if (data[0] === 2) {
+        throw Object.assign(new Error('Parameter error'), { status: 0x60 });
+      }
+      return data[1] === 2 ? reply(true) : planReply(1);
+    }
+  };
+
+  const plan = await prepareLfCopy(device, source, { setPassword: true, password: 'DEADBEEF' });
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].slice(0, 3), [2, 1, 2]);
+  assert.deepEqual(calls[1], [1, 1, 0, 0, 0, 0, 0, 0, 100, 32, 5, 1, 2, 3, 4, 5]);
+  assert.equal(plan.protocol, 1);
+  assert.equal(plan.passwordSet, false);
+  assert.match(plan.warning, /password/i);
+
+  await programLfCopy(device, plan);
+  assert.deepEqual(calls[2], [1, 2, 0, 0, 0, 0, 0, 0, 100, 32, 5, 1, 2, 3, 4, 5, 1, 2, 3, 4]);
+});
+
+test('a password must be exactly four bytes and is checked before any call', async () => {
+  let calls = 0;
+  const device = {
+    check() {},
+    async command() {
+      calls++;
+      return versioned(2);
+    }
+  };
+
+  await assert.rejects(prepareLfCopy(device, source, { setPassword: true, password: 'DEAD' }), /4 bytes/i);
+  await assert.rejects(prepareLfCopy(device, source, { oldPassword: 'ZZZZZZZZ' }), /4 bytes/i);
+  assert.equal(calls, 0);
+});
+
+test('inspection accepts a protocol 2 snapshot and refuses a foreign version', async () => {
+  const blocks = await inspectLfChip({ command: async () => versioned(2) });
+  assert.equal(blocks.length, 7);
+  assert.equal(blocks[0], before[0]);
+  await assert.rejects(inspectLfChip({ command: async () => versioned(3) }), /T55xx/);
 });

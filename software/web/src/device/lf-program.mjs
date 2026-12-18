@@ -3,13 +3,19 @@ import { COMMAND } from './commands.mjs';
 
 const SNAPSHOT_BYTES = 36;
 const PLAN_BYTES = 69;
+/* Protocol 2 carries a flag byte and the old-key tail; firmware before it
+ * refuses the request with a parameter error. */
+const PROTOCOL = 2;
+const LEGACY = 1;
+const FLAG_NO_PASSWORD = 0x01;
+const FLAG_SET_PASSWORD = 0x02;
 
 const word = (bytes, offset) => new DataView(Uint8Array.from(bytes).buffer).getUint32(offset);
 
-export function decodeLfChip(bytes) {
+export function decodeLfChip(bytes, protocol = LEGACY) {
   if (
     bytes.length < SNAPSHOT_BYTES ||
-    bytes[0] !== 1 ||
+    bytes[0] !== protocol ||
     bytes[1] > 1 ||
     bytes[2] & 0x80 ||
     bytes[3] > 2 ||
@@ -58,8 +64,19 @@ export function lfChipInfo(blocks) {
   };
 }
 
-function prefix(operation) {
-  return [1, operation, 0, 0, 0, 0, 0];
+function prefix(version, operation, flags = 0) {
+  return [version, operation, flags, 0, 0, 0, 0];
+}
+
+function image(source) {
+  const data = [...source.memory[0]];
+  // Match the firmware's default OEM for C15001 and ACTPHID.
+  if (source.type === 200 && [22, 42].includes(data[0]) && data[11] === 0 && data[12] === 0) {
+    data[11] = 3;
+    data[12] = 132;
+  }
+  const clock = source.type === 100 ? source.lf?.clock || 0 : 0;
+  return [...be16(source.type), clock, data.length, ...data];
 }
 
 async function lfCommand(device, payload) {
@@ -76,31 +93,70 @@ async function lfCommand(device, payload) {
 }
 
 export async function inspectLfChip(device) {
-  const bytes = await lfCommand(device, prefix(0));
+  let bytes;
+  try {
+    bytes = await lfCommand(device, prefix(PROTOCOL, 0));
+  } catch (error) {
+    if (error.status !== 0x60) {
+      throw error;
+    }
+    bytes = await lfCommand(device, prefix(LEGACY, 0));
+    return inspection(bytes, LEGACY);
+  }
   if (bytes.length !== SNAPSHOT_BYTES) {
     throw new Error('Invalid T55xx inspection length');
   }
-  return decodeLfChip(bytes);
+  // Firmware that answered a version 2 request with a legacy snapshot is
+  // older than this app; the version byte is authoritative either way.
+  return decodeLfChip(bytes, bytes[0] === PROTOCOL ? PROTOCOL : LEGACY);
 }
 
-export async function prepareLfCopy(device, source) {
+function inspection(bytes, protocol) {
+  if (bytes.length !== SNAPSHOT_BYTES) {
+    throw new Error('Invalid T55xx inspection length');
+  }
+  return decodeLfChip(bytes, protocol);
+}
+
+function passwordBytes(value, label) {
+  const text = String(value ?? '')
+    .replace(/\s/g, '')
+    .toUpperCase();
+  if (!/^[0-9A-F]{8}$/.test(text)) {
+    throw new Error(`${label} requires 4 bytes of hexadecimal`);
+  }
+  return [0, 2, 4, 6].map((offset) => parseInt(text.slice(offset, offset + 2), 16));
+}
+
+export async function prepareLfCopy(device, source, options = {}) {
   if (source.kind !== 'lf') {
     throw new Error('An RFID source is required');
   }
   encodeSlotImage(source);
-  const data = [...source.memory[0]];
-  // Match the firmware's default OEM for C15001 and ACTPHID.
-  if (source.type === 200 && [22, 42].includes(data[0]) && data[11] === 0 && data[12] === 0) {
-    data[11] = 3;
-    data[12] = 132;
+  const setPassword = !!options.setPassword;
+  const newPassword = setPassword ? passwordBytes(options.password, 'New password') : [];
+  const oldKeys = options.oldPassword ? passwordBytes(options.oldPassword, 'Current password') : [];
+  const flags = setPassword ? FLAG_SET_PASSWORD : FLAG_NO_PASSWORD;
+  const build = (version) => [...prefix(version, 1, version === PROTOCOL ? flags : 0), ...image(source)];
+  const withTail = (request) =>
+    request[0] === PROTOCOL ? [...request, oldKeys.length / 4, ...oldKeys, ...newPassword] : request;
+
+  const sent = withTail(build(PROTOCOL));
+  let reply;
+  try {
+    reply = await lfCommand(device, sent);
+  } catch (error) {
+    if (error.status !== 0x60) {
+      throw error;
+    }
+    reply = await lfCommand(device, build(LEGACY));
   }
-  const clock = source.type === 100 ? source.lf?.clock || 0 : 0;
-  const request = [...prefix(1), ...be16(source.type), clock, data.length, ...data];
-  const reply = await lfCommand(device, request);
+  const protocol = reply[0] === PROTOCOL ? PROTOCOL : LEGACY;
+  const request = protocol === PROTOCOL ? sent : build(LEGACY);
   if (reply.length !== PLAN_BYTES || reply[36] < 2 || reply[36] > 7) {
     throw new Error('Invalid T55xx preparation reply');
   }
-  const chip = decodeLfChip(reply);
+  const chip = decodeLfChip(reply, protocol);
   const blocks = Array.from({ length: reply[36] }, (_, index) => word(reply, 37 + index * 4));
   if (
     !chip ||
@@ -111,7 +167,20 @@ export async function prepareLfCopy(device, source) {
     throw new Error('Invalid T55xx write plan');
   }
   const changes = blocks.filter((value, index) => value !== chip[index]).length;
-  return { chip, blocks, changes, request, fingerprint: Array.from(reply.slice(65, 69)) };
+  const warning =
+    protocol === LEGACY && setPassword
+      ? 'Firmware speaks the older T55xx command; the password is not set.'
+      : undefined;
+  return {
+    chip,
+    blocks,
+    changes,
+    request,
+    protocol,
+    passwordSet: protocol === PROTOCOL && setPassword,
+    warning,
+    fingerprint: Array.from(reply.slice(65, 69))
+  };
 }
 
 export async function programLfCopy(device, plan) {
