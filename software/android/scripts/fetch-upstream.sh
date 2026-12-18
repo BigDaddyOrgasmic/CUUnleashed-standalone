@@ -6,6 +6,7 @@ cd "$root"
 [ -z "$(git status --porcelain)" ] || [ "${ALLOW_DIRTY:-0}" = 1 ] \
   || { echo "dirty tree; commit or stash first"; exit 1; }
 
+mkdir -p .cache
 pin=software/android/upstream.json
 tag=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag"])' "$pin")
 python3 -c 'import json,sys
