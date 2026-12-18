@@ -87,7 +87,8 @@ h2 {
   width: min(100%, 720px);
   min-height: 100svh;
   margin: auto;
-  padding: max(20px, env(safe-area-inset-top)) 18px calc(104px + var(--safe-bottom));
+  /* Five nav items and the brand sit above this; keep the content clear. */
+  padding: max(20px, env(safe-area-inset-top)) 18px calc(142px + var(--safe-bottom));
 }
 
 /* Fill the leftover height exactly; no magic chrome constants. */
@@ -678,7 +679,7 @@ select:not([multiple]) {
   position: fixed;
   z-index: 50;
   right: 18px;
-  bottom: calc(92px + var(--safe-bottom));
+  bottom: calc(130px + var(--safe-bottom));
   left: 18px;
   max-width: 480px;
   margin: auto;
@@ -893,6 +894,8 @@ select:not([multiple]) {
 
 .studio-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
