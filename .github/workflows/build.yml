@@ -58,6 +58,9 @@ jobs:
         with:
           python-version: "3.13"
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default list still asks for the removed `tools` package.
+          packages: ''
       - name: Install SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;36.0.0" "platform-tools"
       - uses: dtolnay/rust-toolchain@stable
