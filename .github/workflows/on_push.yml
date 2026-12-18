@@ -35,6 +35,8 @@ jobs:
   firmware_pipeline:
     name: Build Firmware
     needs: pages
+    # Release tags ship firmware built and device-tested locally.
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
     uses: ./.github/workflows/build_firmware.yml
@@ -42,7 +44,7 @@ jobs:
       publish-builder: false
       asset-base: ${{ needs.pages.outputs.url }}
       run-tests: ${{ github.ref != 'refs/heads/develop' || inputs.run-tests == true }}
-      browser-tests: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.run-tests == true) }}
+      browser-tests: ${{ github.event_name == 'workflow_dispatch' && inputs.run-tests == true }}
   client_pipeline:
     name: Build and test clients
     permissions:
@@ -109,55 +111,10 @@ jobs:
         run: |
           git tag -f dev "$GITHUB_SHA"
           git -c http.extraheader="AUTHORIZATION: basic $(printf "x-access-token:%s" "$GH_TOKEN" | base64 | tr -d '\n')" push origin refs/tags/dev --force
-  create_release:
-    permissions:
-      contents: write
-    name: Create tagged release with artifacts
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs:
-      - firmware_pipeline
-      - client_pipeline
-    steps:
-      - name: Check out the repo
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Download release artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: release-artifacts-*
-          merge-multiple: true
-          path: release-artifacts
-      - name: Package versioned downloads
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 resource/tools/package_release.py --artifacts release-artifacts --output release-packages --tag "$RELEASE_TAG"
-      - name: Write release notes
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          awk -v tag="$RELEASE_TAG" '/^## / { if (found) exit; found = ($2 == tag) } found' CHANGELOG.md > release-notes.md
-          test -s release-notes.md
-          cat .github/release-description.txt >> release-notes.md
-      - name: Upload to tagged release
-        uses: softprops/action-gh-release@v3
-        with:
-          body_path: release-notes.md
-          name: Release ${{ github.ref_name }}
-          draft: false
-          target_commitish: ${{ github.sha }}
-          files: release-packages/*
-      - name: Verify uploads and remove superseded downloads
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 resource/tools/sync_release_assets.py --tag "$RELEASE_TAG" --archives release-packages
-
   deploy_pages:
     name: Deploy matching resources and firmware catalogue
-    needs: [create_dev_release, create_release]
-    if: always() && (needs.create_dev_release.result == 'success' || needs.create_release.result == 'success')
+    needs: [create_dev_release]
+    if: always() && needs.create_dev_release.result == 'success'
     permissions:
       contents: read
       pages: write
