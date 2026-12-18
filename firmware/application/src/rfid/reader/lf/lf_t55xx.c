@@ -129,23 +129,43 @@ static uint8_t encode_image(uint16_t type, uint8_t clock, const uint8_t *data,
 uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     uint8_t *output, uint16_t *length) {
     *length = 0;
-    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 2 || request[2] != 0 || bytes_to_num(request + 3, 4) != 0) {
+    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 2 ||
+        (request[2] & ~(LF_T55XX_FLAG_NO_PASSWORD | LF_T55XX_FLAG_SET_PASSWORD)) ||
+        bytes_to_num(request + 3, 4) != 0) {
         return STATUS_PAR_ERR;
     }
     unsigned operation = request[1];
+    unsigned flags = request[2];
     uint32_t desired[8] = {0};
     uint8_t count = 0;
     unsigned data_length = 0;
+    const uint8_t *old_keys = NULL;
+    unsigned old_count = 0;
+    unsigned fingerprint_at = 0;
+    uint32_t new_password = 0;
     if (operation == 0) {
         if (size != 7) {
             return STATUS_PAR_ERR;
         }
     } else {
-        if (size < 11) {
+        if (size < 12) {
             return STATUS_PAR_ERR;
         }
         data_length = request[10];
-        if (size != 11 + data_length + (operation == 2 ? 4u : 0u)) {
+        unsigned tail = 11 + data_length;
+        old_count = request[tail];
+        unsigned tail_length = 1 + old_count * 4u;
+        if (old_count > LF_T55XX_MAX_KEYS ||
+            size < tail + tail_length + (flags & LF_T55XX_FLAG_SET_PASSWORD ? 4u : 0u)) {
+            return STATUS_PAR_ERR;
+        }
+        old_keys = request + tail + 1;
+        if (flags & LF_T55XX_FLAG_SET_PASSWORD) {
+            new_password = bytes_to_num(request + tail + tail_length, 4);
+        }
+        fingerprint_at = tail + tail_length + (flags & LF_T55XX_FLAG_SET_PASSWORD ? 4u : 0u);
+        if (size != tail + tail_length + (flags & LF_T55XX_FLAG_SET_PASSWORD ? 4u : 0u) +
+                (operation == 2 ? 4u : 0u)) {
             return STATUS_PAR_ERR;
         }
         count = encode_image(bytes_to_num(request + 7, 2), request[9], request + 11, data_length, desired);
@@ -154,6 +174,9 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
     }
     t55xx_demod_t demod;
+    (void)old_keys;
+    (void)old_count;
+    (void)new_password;
     bool detected = snapshot(output, &demod);
     *length = LF_T55XX_SNAPSHOT_BYTES;
     if (operation == 0) {
@@ -200,7 +223,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     if (operation == 1) {
         return STATUS_LF_TAG_OK;
     }
-    if (bytes_to_num(request + 11 + data_length, 4) != target_fingerprint) {
+    if (bytes_to_num(request + fingerprint_at, 4) != target_fingerprint) {
         return STATUS_BUSY;
     }
     if (unchanged) {

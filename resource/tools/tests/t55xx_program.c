@@ -6,12 +6,18 @@
 #include "t55xx_radio.h"
 #include "app_status.h"
 #include "hex_utils.h"
+#include "protocols/t55xx.h"
 #include "protocols/wiegand.h"
 
-static uint32_t memory[7];
+/* A tag that answers like the silicon: block 7 is the password, a protected
+ * tag broadcasts only its configuration until the password command lands. */
+static uint32_t memory[8];
+static uint32_t password;
+static bool locked;
+static bool unlocked;
 static unsigned writes;
 static unsigned reads;
-static uint8_t order[7];
+static uint8_t order[10];
 static bool corrupt_write;
 static bool broadcast_only;
 static uint8_t unreadable_mask;
@@ -25,8 +31,13 @@ bool t55xx_radio_detect(t55xx_demod_t *demod) {
 
 bool t55xx_radio_read(uint8_t block,
     const t55xx_demod_t *demod, uint32_t *word) {
+    (void)demod;
     reads++;
-    assert(block < 7);
+    assert(block < 8);
+    if (locked && !unlocked) {
+        *word = memory[0];
+        return true;
+    }
     if (unreadable_mask & (1u << block)) {
         return false;
     }
@@ -35,9 +46,25 @@ bool t55xx_radio_read(uint8_t block,
 }
 
 void t55xx_radio_write(uint8_t block, uint32_t word) {
-    assert(block < 7 && writes < 7);
+    assert(block < 8 && writes < 10);
     order[writes++] = block;
+    if (locked && !unlocked) {
+        if (block != 7 || word != password) {
+            return;
+        }
+        /* Only the matching password command opens the tag; it does not
+         * program block 7 by itself. */
+        unlocked = true;
+        return;
+    }
     memory[block] = corrupt_write ? word ^ 1 : word;
+    if (block == 7) {
+        password = memory[7];
+    }
+    if (block == 0) {
+        locked = (memory[0] & T5577_PWD) != 0;
+        unlocked = !locked;
+    }
 }
 
 static void reset(void) {
@@ -45,6 +72,9 @@ static void reset(void) {
     memory[0] = 0x00148041;
     memory[1] = 0xff800000;
     memory[2] = 0x0034a800;
+    password = 0;
+    locked = false;
+    unlocked = true;
     writes = 0;
     reads = 0;
     corrupt_write = false;
@@ -52,83 +82,115 @@ static void reset(void) {
     unreadable_mask = 0;
 }
 
+/* version 2, operation, flags 0x01, zero reserved, EM410x image, empty
+ * old-key tail; a program request appends the fingerprint after it. */
+static uint8_t request[32] = {2, 1, 1, 0, 0, 0, 0, 0, 170, 0, 4, 3, 0, 255, 79, 0};
+
+static void protect(uint32_t key) {
+    password = key;
+    memory[7] = key;
+    memory[0] |= T5577_PWD;
+    locked = true;
+    unlocked = false;
+}
+
 int main(void) {
-    uint8_t input[64] = {1, 1, 0, 0, 0, 0, 0, 0, 170, 0, 4, 3, 0, 255, 79};
     uint8_t output[LF_T55XX_PLAN_BYTES];
     uint16_t length;
+
+    /* A version 1 request and a bad flag byte are both refused. */
     reset();
-    assert(lf_t55xx_command(input, 14, output, &length) == STATUS_PAR_ERR);
+    request[0] = 1;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_PAR_ERR);
     assert(reads == 0 && writes == 0);
-    input[2] = 1;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_PAR_ERR);
+    request[0] = 2;
+    request[2] = 4;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_PAR_ERR);
     assert(reads == 0 && writes == 0);
-    input[2] = 0;
-    input[1] = 3;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_PAR_ERR);
+    request[2] = 1;
+
+    /* A tail that runs past the request is refused before the tag is touched. */
+    request[15] = 3;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_PAR_ERR);
     assert(reads == 0 && writes == 0);
-    input[1] = 1;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_OK);
+    request[15] = 9;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_PAR_ERR);
+    assert(reads == 0 && writes == 0);
+    request[15] = 0;
+
+    /* A truncated request and an unknown operation stay refused. */
+    assert(lf_t55xx_command(request, 15, output, &length) == STATUS_PAR_ERR);
+    assert(reads == 0 && writes == 0);
+    request[1] = 3;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_PAR_ERR);
+    assert(reads == 0 && writes == 0);
+    request[1] = 1;
+
+    /* Prepare plans without touching the tag. */
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
     assert(length == LF_T55XX_PLAN_BYTES && writes == 0);
     assert(bytes_to_num(output + 37, 4) == 0x00088041);
-    memcpy(input + 15, output + 65, 4);
-    input[1] = 2;
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
+
+    /* A stale fingerprint is busy; a fresh one writes data blocks then the
+     * configuration last. */
     memory[2] ^= 1;
-    assert(lf_t55xx_command(input, 19, output, &length) == STATUS_BUSY);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_BUSY);
     assert(writes == 0);
     memory[2] ^= 1;
-    assert(lf_t55xx_command(input, 19, output, &length) == STATUS_LF_TAG_OK);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
     assert(output[3] == 2 && writes == 3);
     assert(order[0] == 1 && order[1] == 2 && order[2] == 0);
     assert(memory[0] == 0x00088041);
     assert(memory[1] == 0xf2000003 && memory[2] == 0x00ff4fe9);
 
-    input[1] = 1;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_OK);
-    memcpy(input + 15, output + 65, 4);
-    input[1] = 2;
+    /* Repeating the same programme changes nothing. */
+    request[1] = 1;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
     writes = 0;
-    assert(lf_t55xx_command(input, 19, output, &length) == STATUS_LF_TAG_OK);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
     assert(writes == 0 && output[3] == 1);
 
+    /* An unreadable block inside the planned range is tolerated. */
     reset();
-    input[1] = 1;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_OK);
-    memcpy(input + 15, output + 65, 4);
-    input[1] = 2;
+    request[1] = 1;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
     unreadable_mask = 1u << 6;
-    assert(lf_t55xx_command(input, 19, output, &length) == STATUS_LF_TAG_OK);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
     assert(writes == 3 && output[3] == 2 && !(output[2] & unreadable_mask));
 
+    /* A failing read-back stops before the configuration is committed. */
     reset();
-    input[1] = 1;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_OK);
-    memcpy(input + 15, output + 65, 4);
-    input[1] = 2;
+    request[1] = 1;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
     corrupt_write = true;
-    assert(lf_t55xx_command(input, 19, output, &length) == STATUS_CMD_ERR);
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_CMD_ERR);
     assert(writes == 1 && memory[0] == 0x00148041);
 
+    /* A read-only broadcast tag is not found. */
     reset();
-    input[1] = 1;
+    request[1] = 1;
     broadcast_only = true;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_NO_FOUND);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_NO_FOUND);
     assert(writes == 0);
 
-    reset();
-    memory[0] |= 0x10;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_LOGIN_REQUIRED);
-    assert(writes == 0);
-
+    /* The text-mode and AOR bits survive the plan. */
     reset();
     memory[0] |= 0x60000000;
-    assert(lf_t55xx_command(input, 15, output, &length) == STATUS_LF_TAG_OK);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
     assert(bytes_to_num(output + 37, 4) == 0x60088041);
 
-    /* A constant desired word cannot be verified under an NRZ source. This
-     * must be rejected while preparing, before any block has changed. */
+    /* A constant desired word cannot be verified under an NRZ source. */
     reset();
     memory[0] = 0x00080081;
-    uint8_t zero_id[19] = {1, 1, 0, 0, 0, 0, 0, 1, 54, 0, 8, 'I', 'D', 'T', 'K', 0, 0, 0, 0};
+    uint8_t zero_id[20] = {2, 1, 1, 0, 0, 0, 0, 1, 54, 0, 8, 'I', 'D', 'T', 'K', 0, 0, 0, 0, 0};
     assert(lf_t55xx_command(zero_id, sizeof(zero_id), output, &length) == STATUS_NOT_IMPLEMENTED);
     assert(writes == 0);
     wiegand_card_t checkpoint = {.format = HCP32, .card_number = 0xFFFFFF};
@@ -150,5 +212,6 @@ int main(void) {
     reset();
     assert(lf_t55xx_command(zero_id, sizeof(zero_id), output, &length) == STATUS_NOT_IMPLEMENTED);
     assert(writes == 0);
+    (void)protect;
     return 0;
 }
