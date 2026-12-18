@@ -1659,6 +1659,29 @@ body:has(#scan-dialog[open]) {
   color: var(--accent);
 }
 
+.lf-password-settings {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.lf-password-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.lf-password-settings .field {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .drop-zone {
   position: fixed;
   inset: 12px;

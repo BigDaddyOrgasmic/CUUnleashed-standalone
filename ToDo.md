@@ -170,6 +170,13 @@ and its file evidence.
 - [x] G10 F02 · Download a dictionary into a named entry. Test first: extend `software/web/tests/dictionary.test.mjs`. Files: `software/web/src/recovery/catalogue.mjs`, `software/web/src/recovery/dictionary.mjs`. Done when: keys are deduped and persisted under `chameleon-dictionary-v2`. Commit: `feat(web): download catalogue dictionaries`.
 - [x] G11 F02 · Dictionary list with counts and retry. Test first: extend `software/web/tests/browser/device-settings.spec.mjs`. Files: `software/web/src/ui/device-view.mjs`, `software/web/public/index.html`. Done when: the list shows counts and a failed download offers Retry. Commit: `feat(web): pick dictionaries from the catalogue`.
 
+### F03 · T55xx password opt-in
+
+- [x] G12 F03 · Firmware password flag and old-key tail. Test first: `resource/tools/test_t55xx_write.py`. Files: `firmware/application/src/rfid/reader/lf/lf_t55xx.h`, `firmware/application/src/rfid/reader/lf/lf_t55xx.c`. Bump `LF_T55XX_VERSION` to 2, accept flags `0x01` (no password) and `0x02` (set), and parse the old-key tail. Done when: `python3 -m unittest discover -s resource/tools -p 'test_t55xx_*.py' -v` passes. Commit: `feat(firmware): make the T55xx password opt-in`.
+- [x] G13 F03 · Try known passwords and leave block 7 blank. Test first: extend `resource/tools/test_t55xx_write.py`. Files: `firmware/application/src/rfid/reader/lf/lf_t55xx.c`. Try `20206666`, `51243648`, `19920427` and every supplied old key; write no password when the flag says none. Done when: the test covers an old-key accept and a blank block 7. Commit: `feat(firmware): try known T55xx passwords on write`.
+- [x] G14 F03 · Web request builder and version gate. Test first: extend `software/web/tests/lf-program.test.mjs`. Files: `software/web/src/device/lf-program.mjs`. Done when: requests carry the flags on version 2 and fall back with a warning on version 1. Commit: `feat(web): speak the T55xx password flag protocol`.
+- [x] G15 F03 · Password switch in the copy flow. Test first: extend `software/web/tests/browser/studio.spec.mjs`. Files: `software/web/src/ui/lf-copy.mjs`. Done when: the switch reveals the field and an empty value is refused. Commit: `feat(web): offer the T55xx password switch`.
+
 ## 11. Later
 
 - [ ] Rename the public repo before opening it: `cu-unleashed` reads like the firmware fork, not

@@ -39,6 +39,75 @@ export async function copyLfToTag(source, signal, onProgress) {
   }
   const detail = document.createElement('p');
   detail.className = 'memory-hint';
+
+  /* Password opt-in: off means the write blanks block 7. */
+  const settings = document.createElement('fieldset');
+  settings.className = 'lf-password-settings';
+  const setLabel = document.createElement('label');
+  setLabel.className = 'lf-password-switch';
+  const setSwitch = document.createElement('input');
+  setSwitch.type = 'checkbox';
+  setSwitch.id = 'lf-password-set';
+  setLabel.append(setSwitch, document.createTextNode(' Set a password on the tag'));
+  const newLabel = document.createElement('label');
+  newLabel.className = 'field';
+  newLabel.htmlFor = 'lf-password';
+  newLabel.textContent = 'New password';
+  const password = document.createElement('input');
+  password.id = 'lf-password';
+  password.className = 'dialog-input';
+  password.maxLength = 11;
+  password.autocomplete = 'off';
+  password.placeholder = '20206666';
+  password.hidden = true;
+  newLabel.hidden = true;
+  const oldLabel = document.createElement('label');
+  oldLabel.className = 'field';
+  oldLabel.htmlFor = 'lf-old-password';
+  oldLabel.textContent = 'Current password (only if the tag already has one)';
+  const oldPassword = document.createElement('input');
+  oldPassword.id = 'lf-old-password';
+  oldPassword.className = 'dialog-input';
+  oldPassword.maxLength = 11;
+  oldPassword.autocomplete = 'off';
+  oldPassword.placeholder = 'Tried automatically';
+  oldPassword.hidden = true;
+  oldLabel.hidden = true;
+  const passwordError = document.createElement('p');
+  passwordError.id = 'lf-password-error';
+  passwordError.className = 'memory-hint';
+  passwordError.setAttribute('role', 'alert');
+  settings.append(setLabel, newLabel, password, oldLabel, oldPassword, passwordError);
+
+  function passwordProblem() {
+    if (!setSwitch.checked) {
+      return '';
+    }
+    if (!/^[0-9a-f]{8}$/i.test(password.value.replace(/\s/g, ''))) {
+      return 'Enter the 4-byte password as 8 hexadecimal characters.';
+    }
+    if (oldPassword.value.trim() && !/^[0-9a-f]{8}$/i.test(oldPassword.value.replace(/\s/g, ''))) {
+      return 'Enter the 4-byte current password as 8 hexadecimal characters.';
+    }
+    return '';
+  }
+
+  setSwitch.onchange = () => {
+    password.hidden = !setSwitch.checked;
+    newLabel.hidden = !setSwitch.checked;
+    oldPassword.hidden = !setSwitch.checked;
+    oldLabel.hidden = !setSwitch.checked;
+    passwordError.textContent = '';
+    if (setSwitch.checked) {
+      password.focus();
+    }
+  };
+  for (const field of [password, oldPassword]) {
+    field.oninput = () => {
+      passwordError.textContent = '';
+    };
+  }
+
   const actions = document.createElement('div');
   actions.className = 'dialog-actions lf-program-actions';
   const cancel = document.createElement('button');
@@ -48,7 +117,7 @@ export async function copyLfToTag(source, signal, onProgress) {
   confirm.type = 'submit';
   confirm.className = 'primary-action';
   actions.append(cancel, confirm);
-  form.append(heading, message, chip, summary, detail, actions);
+  form.append(heading, message, chip, summary, settings, detail, actions);
   dialog.append(form);
   let resolveChoice;
 
@@ -90,7 +159,16 @@ export async function copyLfToTag(source, signal, onProgress) {
   };
   form.onsubmit = (event) => {
     event.preventDefault();
-    if (!confirm.disabled) {
+    if (confirm.disabled) {
+      return;
+    }
+    const problem = passwordProblem();
+    passwordError.textContent = problem;
+    if (problem) {
+      (password.value.trim() ? oldPassword : password).focus();
+      return;
+    }
+    {
       resolveChoice?.(true);
       resolveChoice = null;
       confirm.disabled = true;
@@ -101,7 +179,7 @@ export async function copyLfToTag(source, signal, onProgress) {
   dialog.showModal();
 
   try {
-    detail.textContent = 'A T55x7 target with password mode disabled is required.';
+    detail.textContent = 'A T55x7 target is required. A protected tag is opened with its password.';
     if (!(await choose('Program a tag', 'Place the target tag on the LF antenna.', 'Check target'))) {
       return;
     }
@@ -109,7 +187,17 @@ export async function copyLfToTag(source, signal, onProgress) {
     return await withDevice(device, async () => {
       progress('Checking target chip, configuration and readable blocks…');
       await device.reserve();
-      const plan = await prepareLfCopy(device, frozen);
+      const plan = await prepareLfCopy(
+        device,
+        frozen,
+        setSwitch.checked
+          ? {
+              setPassword: true,
+              password: password.value.replace(/\s/g, ''),
+              oldPassword: oldPassword.value.replace(/\s/g, '')
+            }
+          : {}
+      );
       if (controller.signal.aborted) {
         onProgress('Target check stopped · nothing written');
         return;
@@ -118,7 +206,9 @@ export async function copyLfToTag(source, signal, onProgress) {
         onProgress('Target already matches · verified without writing');
         return false;
       }
-      detail.textContent = `${plan.changes} ${plan.changes === 1 ? 'block will' : 'blocks will'} change. Keep this tag on the antenna until verification finishes.`;
+      detail.textContent = plan.warning
+        ? plan.warning
+        : `${plan.changes} ${plan.changes === 1 ? 'block will' : 'blocks will'} change. Keep this tag on the antenna until verification finishes.`;
       chip.hidden = false;
       renderLfChip(chip, plan.chip);
       if (!(await choose('Program this target?', '', 'Program & verify'))) {

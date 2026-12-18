@@ -61,6 +61,9 @@ Mobile layout with demo data. Click a screenshot to enlarge it.
   with one unique key per line and no sector assignments.
 - **Send to** saves to a **Slot…**, starts **Slot & emulate**, or guides copying
   to a physical tag (**Copy to a tag…** / **Program a tag…**).
+  A T55x7 write leaves block 7 blank by default; switch on **Set a password** to protect the tag
+  and confirm it with **Check target**. A protected tag is opened with its current password or a
+  factory key, and firmware without the flag protocol warns instead of claiming a password.
 - **Save to library** keeps the open document in this browser and lists it under **Library**.
   A saved card is only a copy: the device and its slots are unchanged.
 

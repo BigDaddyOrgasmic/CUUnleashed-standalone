@@ -91,7 +91,8 @@ for (const width of [320, 360, 1280]) {
     await expect(page.locator('#toast')).toHaveClass('toast visible');
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     expect(commands.map((command) => command.data[1])).toEqual([1, 2]);
-    expect(commands[0].data.slice(-5)).toEqual([1, 2, 3, 4, 5]);
+    // The image is followed by the empty old-key tail.
+    expect(commands[0].data.slice(-6)).toEqual([1, 2, 3, 4, 5, 0]);
     await page.reload();
     await expect(page.locator('#lf-id')).toHaveValue('0102030405');
     await expect(page.locator('#lf-chip')).toContainText('Physical tag not checked');
@@ -243,4 +244,45 @@ test('a newly created ioProx document saves and selects its RFID slot for emulat
   await expect(page.locator('#lf-facility')).toHaveValue('42');
   await expect(page.locator('#lf-number')).toHaveValue('12345');
   await expect(page.locator('#emulate')).toHaveText('Emulating');
+});
+
+test('the password switch reveals the field and refuses an invalid value', async ({ page }) => {
+  const commands = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/command/')) {
+      commands.push([...request.postDataBuffer()]);
+    }
+  });
+  await newRfid(page);
+  await page.locator('#lf-id').fill('0102030405');
+  await page.locator('#lf-id').press('Tab');
+  await page.locator('#save-menu summary').click();
+  await page.getByRole('button', { name: 'Program a tag…', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Program a tag', exact: true })).toBeVisible();
+
+  await expect(page.locator('#lf-password')).toBeHidden();
+  await page.locator('#lf-password-set').check();
+  await expect(page.locator('#lf-password')).toBeVisible();
+  await expect(page.locator('#lf-old-password')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  const error = page.locator('#lf-password-error');
+  await expect(error).toContainText('8 hexadecimal characters');
+  await expect(page.getByRole('heading', { name: 'Program a tag', exact: true })).toBeVisible();
+
+  await page.locator('#lf-password').fill('DEAD');
+  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  await expect(error).toContainText('8 hexadecimal characters');
+
+  await page.locator('#lf-old-password').fill('ZZ');
+  await page.locator('#lf-password').fill('20206666');
+  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  await expect(error).toContainText('current password');
+
+  await page.locator('#lf-old-password').fill('12345678');
+  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Program this target?' })).toBeVisible();
+
+  expect(commands[0].slice(0, 3)).toEqual([2, 1, 2]);
+  expect(commands[0].slice(16)).toEqual([1, 0x12, 0x34, 0x56, 0x78, 0x20, 0x20, 0x66, 0x66]);
 });
