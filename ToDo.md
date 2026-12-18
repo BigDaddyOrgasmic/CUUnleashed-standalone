@@ -147,7 +147,23 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [ ] Tag `app-v1`, build in CI, install the CI artefact (not a local build) and rerun the
       first three matrix rows.
 
-## 10. Later
+## 10. Feature ports from the GUI comparison
+
+Backlog from the local comparison in `.hermes/compare/web-vs-gui-features.md` (not committed,
+copy it with the checkout). Only verdict `do` rows are listed: `F01`-`F13` and the merge rows
+`S05` and `S11`; `maybe`/`skip` rows stay in the doc. Each task is one session and one commit:
+failing test first, then the code, then the checks, then the commit named in the task. Do not
+combine tasks or reorder within a feature. `F`/`S` points at the comparison row for the rating
+and its file evidence.
+
+### F01 · Card library
+
+- [x] G01 F01 · Card record model and validation. Test first: `software/web/tests/library-model.test.mjs`. Files: `software/web/src/library/model.mjs`. Done when: `node --test software/web/tests/library-model.test.mjs` passes with a snapshot round-trip, a blank name, an unknown family and a version mismatch. Commit: `feat(web): model saved library cards`.
+- [x] G02 F01 · IndexedDB store for cards. Test first: `software/web/tests/library-store.test.mjs` over an in-memory IDB fake. Files: `software/web/src/library/store.mjs`. Done when: put, get, list and delete pass and a folder index exists. Commit: `feat(web): persist the card library in IndexedDB`.
+- [x] G03 F01 · Empty library view and sidebar entry. Test first: `software/web/tests/browser/library.spec.mjs`. Files: `software/web/public/index.html`, `software/web/src/ui/library.mjs`, `software/web/public/style.css`, `software/web/src/app.mjs`. Done when: the spec opens the view and finds the empty state. Commit: `feat(web): add the library view`.
+- [x] G04 F01 · Save the open Studio document to the library. Test first: extend `software/web/tests/browser/library.spec.mjs`. Files: `software/web/src/ui/library.mjs`, `software/web/src/app.mjs`. Done when: saving stores one card under the typed name and the toast names it. Commit: `feat(web): save a Studio document to the library`.
+
+## 11. Later
 
 - [ ] Rename the public repo before opening it: `cu-unleashed` reads like the firmware fork, not
       like an app. `CUUnleashed-standalone` or similar; a GitHub rename plus a remote update.
