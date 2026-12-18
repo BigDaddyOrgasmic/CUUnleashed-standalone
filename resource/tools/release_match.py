@@ -11,7 +11,10 @@ def contents(path):
             return {
                 info.filename: hashlib.sha256(package.read(info)).hexdigest()
                 for info in package.infolist()
-                if not info.is_dir()
+                # The release manifest carries the source commit and the dirty
+                # flag, which legitimately differ between a local and a CI
+                # build; its content-addressed resources are compared anyway.
+                if not info.is_dir() and not info.filename.startswith('releases/')
             }
     except (OSError, BadZipFile) as error:
         raise ValueError(f'unreadable archive: {path}') from error

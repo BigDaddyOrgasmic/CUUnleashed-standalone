@@ -36,6 +36,12 @@ class ReleaseMatch(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'dev/app.mjs'):
                 compare(first, second)
 
+    def test_release_manifests_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = archive(tmp, 'a.zip', {'app.mjs': b'one', 'releases/local.json': b'x'})
+            second = archive(tmp, 'b.zip', {'app.mjs': b'one', 'releases/ci.json': b'y'})
+            self.assertEqual(compare(first, second), 1)
+
     def test_an_unreadable_archive_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = archive(tmp, 'a.zip', {'app.mjs': b'one'})
