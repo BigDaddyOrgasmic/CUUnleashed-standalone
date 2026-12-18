@@ -2,6 +2,9 @@ import { request, hex, setDeviceTransport, deviceTransportType } from '../device
 import { connectBluetooth } from '../device/bluetooth.mjs';
 import { decodeSlot } from '../device/slots.mjs';
 import { HOSTED } from '../runtime/environment.mjs';
+import { experimental, FEATURES_EVENT } from '../runtime/features.mjs';
+import { CATALOGUE } from '../recovery/catalogue.mjs';
+import { downloadDictionary, mergeKeys, storedDictionaries } from '../recovery/dictionary.mjs';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -53,11 +56,14 @@ export function deviceViews({
   let checked = false;
   let lostReason = '';
   let lastError = '';
+  const catalogueFailures = new Map();
+  const catalogueBusy = new Set();
   const bluetoothAvailable = !!globalThis.navigator?.bluetooth && globalThis.isSecureContext;
   // The Ultra serves its USB app on plain HTTP, where Web Bluetooth does not
   // exist. Only localhost development and the hardware bench offer both.
   const dual = !HOSTED && bluetoothAvailable;
   const ble = () => deviceTransportType() === 'ble';
+  globalThis.window?.addEventListener(FEATURES_EVENT, () => paintCatalogue());
 
   function phase() {
     if (info) {
@@ -140,6 +146,98 @@ export function deviceViews({
     }
   }
 
+  function storage() {
+    try {
+      return globalThis.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  function catalogueOn() {
+    try {
+      return experimental();
+    } catch {
+      return false;
+    }
+  }
+
+  // The catalogue follows the experimental switch: a fresh install stays stock.
+  function paintCatalogue() {
+    const card = $('dictionary-catalogue');
+    card.hidden = !catalogueOn();
+    if (card.hidden) {
+      return;
+    }
+    const store = storage();
+    const stored = new Map(
+      (store ? storedDictionaries(store) : []).map((entry) => [entry.id, entry.keys.length])
+    );
+    const total = [...stored.values()].reduce((sum, count) => sum + count, 0);
+    let summary = 'Download default keys into your personal dictionary.';
+    if (!store) {
+      summary = 'Browser storage unavailable · downloads cannot be kept';
+    } else if (total) {
+      summary = `${total} ${total === 1 ? 'key' : 'keys'} stored in this browser`;
+    }
+    $('dictionary-catalogue-status').textContent = summary;
+    if (total) {
+      $('dictionary-catalogue-status').dataset.state = 'ready';
+    } else {
+      delete $('dictionary-catalogue-status').dataset.state;
+    }
+    $('dictionary-catalogue-list').replaceChildren(
+      ...CATALOGUE.map((entry) => {
+        const item = document.createElement('li');
+        const text = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = entry.name;
+        const status = document.createElement('small');
+        const failure = catalogueFailures.get(entry.id);
+        const count = stored.get(entry.id) || 0;
+        status.textContent = failure || (count ? `${count} keys` : 'Not downloaded');
+        if (failure) {
+          status.dataset.state = 'error';
+        }
+        text.append(name, status);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mini-action';
+        button.textContent = failure ? 'Retry' : 'Download';
+        button.disabled = !store || catalogueBusy.has(entry.id);
+        button.onclick = () => downloadCatalogue(entry);
+        item.append(text, button);
+        return item;
+      })
+    );
+  }
+
+  async function downloadCatalogue(entry) {
+    const store = storage();
+    if (!store || catalogueBusy.has(entry.id)) {
+      return;
+    }
+    catalogueBusy.add(entry.id);
+    catalogueFailures.delete(entry.id);
+    paintCatalogue();
+    try {
+      const added = await downloadDictionary(entry, { storage: store });
+      const keys = storedDictionaries(store).find((saved) => saved.id === entry.id)?.keys ?? [];
+      const field = $('dictionary');
+      const merged = mergeKeys(field.value, keys);
+      if (merged !== field.value) {
+        field.value = merged;
+        field.dispatchEvent(new Event('input'));
+      }
+      notify(`${entry.name}: ${added} new ${added === 1 ? 'key' : 'keys'}`);
+    } catch (error) {
+      catalogueFailures.set(entry.id, error.message);
+    } finally {
+      catalogueBusy.delete(entry.id);
+      paintCatalogue();
+    }
+  }
+
   function paint() {
     for (const field of $('device-settings').querySelectorAll('[data-setting]')) {
       field.disabled = savingSettings;
@@ -158,6 +256,7 @@ export function deviceViews({
     $('connection-title').textContent = title;
     $('connection-help').textContent = help;
     $('device-rows').hidden = !connected;
+    paintCatalogue();
     $('device-settings').hidden = !connected;
     $('emulation-state').hidden = !connected;
     $('nav-slot').hidden = !connected;

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { CATALOGUE } from '../../src/recovery/catalogue.mjs';
 
 test.beforeEach(async ({ page }) => {
   const frontend = process.env.CHAMELEON_WEB_TEST_FRONTEND_APP;
@@ -150,4 +151,58 @@ test('development branding identifies its commit and fits narrow layouts', async
   await page.goto('/');
   await expect(page.locator('html')).not.toHaveAttribute('data-channel', /./);
   await expect(page.locator('nav > .brand .brand-channel')).toBeHidden();
+});
+
+test('the dictionary catalogue lists sources with counts and retries a failure', async ({
+  page,
+  request
+}) => {
+  await request.post('/test/reset');
+  await page.goto('/#device');
+  await page.locator('#feature-gate-toggle').click();
+
+  const rows = page.locator('#dictionary-catalogue-list li');
+  await expect(rows).toHaveCount(CATALOGUE.length);
+  await expect(rows.first()).toContainText('Proxmark3 · MIFARE Classic');
+  await expect(rows.first()).toContainText('Not downloaded');
+
+  const dictionary = await readFile(new URL('../fixtures/mfc_default_keys.dic', import.meta.url));
+  let fail = true;
+  await page.route('**/mfc_default_keys.dic', (route) =>
+    fail
+      ? route.fulfill({
+          status: 500,
+          body: 'nope',
+          headers: { 'Access-Control-Allow-Origin': '*' }
+        })
+      : route.fulfill({
+          body: dictionary,
+          contentType: 'text/plain',
+          headers: { 'Access-Control-Allow-Origin': '*' }
+        })
+  );
+
+  await rows.first().getByRole('button', { name: 'Download', exact: true }).click();
+  await expect(rows.first()).toContainText('Download failed (500)');
+  await expect(rows.first().getByRole('button', { name: 'Retry', exact: true })).toBeEnabled();
+
+  fail = false;
+  await rows.first().getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(rows.first()).toContainText('2511 keys');
+  await expect(page.locator('#dictionary-catalogue-status')).toContainText('2511 keys');
+
+  const stored = await page.evaluate(() => ({
+    named: JSON.parse(localStorage.getItem('chameleon-dictionary-v2')),
+    personal: localStorage.getItem('chameleon-dictionary-v1')
+  }));
+  expect(stored.named[0].keys).toHaveLength(2511);
+  expect(stored.personal.split('\n')).toContain('A0A1A2A3A4A5');
+});
+
+test('the catalogue stays hidden while the experimental switch is off', async ({ page, request }) => {
+  await request.post('/test/reset');
+  await page.goto('/#device');
+
+  await expect(page.locator('#dictionary-catalogue')).toBeHidden();
+  await expect(page.locator('#feature-gate-toggle')).toBeVisible();
 });

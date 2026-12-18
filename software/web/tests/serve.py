@@ -17,8 +17,11 @@ RESOURCE_ORIGIN = ''
 if ADDRESS.netloc:
     RESOURCE_ORIGIN = ADDRESS.scheme + '://' + ADDRESS.netloc
 
+CATALOGUE_ORIGIN = "https://raw.githubusercontent.com"
+
 CSP = (
-    "default-src 'self'; connect-src 'self'"
+    "default-src 'self'; connect-src 'self' "
+    + CATALOGUE_ORIGIN
     + (' ' + RESOURCE_ORIGIN if RESOURCE_ORIGIN else '') + "; "
     "worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
     "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"

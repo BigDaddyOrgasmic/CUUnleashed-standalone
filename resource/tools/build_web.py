@@ -21,6 +21,8 @@ WEB = ROOT / 'software/web'
 LOCK = WEB / 'build-lock.json'
 # Reserve the rest of the firmware's 512-byte HTTP header buffer for response headers.
 RESOURCE_ORIGIN_MAX_BYTES = 80
+# The dictionary catalogue downloads its pinned sources straight from GitHub.
+CATALOGUE_ORIGIN = 'https://raw.githubusercontent.com'
 
 
 def run(*args, env=None):
@@ -266,7 +268,7 @@ def main():
     prepare_recovery(config['baseUrl'], ROOT / '.cache/web/recovery')
     types = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8'}
     header = ['#pragma once', '#include <stdint.h>', '#include <string.h>',
-              '#define WEB_RESOURCE_CONNECT ' + json.dumps("'self'" + (' ' + origin if origin else '')),
+              '#define WEB_RESOURCE_CONNECT ' + json.dumps("'self " + CATALOGUE_ORIGIN + "'" + (' ' + origin if origin else '')),
               'typedef struct { const char *path, *type; const uint8_t *bytes; size_t size; } web_asset_t;']
     rows, sizes = [], {}
     for i, raw_path in enumerate(sorted(site.iterdir())):
