@@ -57,6 +57,8 @@ Mobile layout with demo data. Click a screenshot to enlarge it.
   with one unique key per line and no sector assignments.
 - **Send to** saves to a **Slot…**, starts **Slot & emulate**, or guides copying
   to a physical tag (**Copy to a tag…** / **Program a tag…**).
+- **Save to library** keeps the open document in this browser and lists it under **Library**.
+  A saved card is only a copy: the device and its slots are unchanged.
 
 In **Slots**, select the slot to emulate and enable its NFC/RFID sides.
 Emulation continues while the Ultra is powered, even after closing the browser.
