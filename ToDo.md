@@ -162,6 +162,7 @@ and its file evidence.
 - [x] G02 F01 · IndexedDB store for cards. Test first: `software/web/tests/library-store.test.mjs` over an in-memory IDB fake. Files: `software/web/src/library/store.mjs`. Done when: put, get, list and delete pass and a folder index exists. Commit: `feat(web): persist the card library in IndexedDB`.
 - [x] G03 F01 · Empty library view and sidebar entry. Test first: `software/web/tests/browser/library.spec.mjs`. Files: `software/web/public/index.html`, `software/web/src/ui/library.mjs`, `software/web/public/style.css`, `software/web/src/app.mjs`. Done when: the spec opens the view and finds the empty state. Commit: `feat(web): add the library view`.
 - [x] G04 F01 · Save the open Studio document to the library. Test first: extend `software/web/tests/browser/library.spec.mjs`. Files: `software/web/src/ui/library.mjs`, `software/web/src/app.mjs`. Done when: saving stores one card under the typed name and the toast names it. Commit: `feat(web): save a Studio document to the library`.
+- [x] G05 F01 · Open a saved card in Studio. Test first: extend `software/web/tests/browser/library.spec.mjs`. Files: `software/web/src/ui/library.mjs`, `software/web/src/app.mjs`. Done when: a click loads the card and a dirty document prompts before replacing. Commit: `feat(web): open a library card in Studio`.
 
 ## 11. Later
 

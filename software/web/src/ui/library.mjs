@@ -1,11 +1,11 @@
 import { cardFamily, createCard, familyLabel, validateName } from '../library/model.mjs';
 import { listCards, openLibrary, putCard } from '../library/store.mjs';
-import { serializeDraft } from '../documents/workspace.mjs';
+import { restoreDraft, serializeDraft } from '../documents/workspace.mjs';
 import { ask } from './dialogs.mjs';
 
-// The library lists the cards saved in this browser and offers the one way in:
-// saving the open Studio document. Reading a card back into Studio comes later.
-export function libraryView({ run, notify, current }) {
+// The library lists the cards saved in this browser, saves the open Studio
+// document and opens a saved card back into Studio.
+export function libraryView({ run, notify, current, replace, open }) {
   const list = document.getElementById('library-list');
   const empty = document.getElementById('library-empty');
   const status = document.getElementById('library-status');
@@ -21,9 +21,13 @@ export function libraryView({ run, notify, current }) {
   let ready = false;
   let busy = false;
   let hasDocument = false;
+  let opening = false;
 
   function paint() {
     saveButton.disabled = busy || !hasDocument || !ready;
+    list.querySelectorAll('button').forEach((button) => {
+      button.disabled = busy || opening;
+    });
   }
 
   async function database() {
@@ -45,6 +49,8 @@ export function libraryView({ run, notify, current }) {
   function paintCard(card) {
     const item = document.createElement('li');
     item.className = 'library-card';
+    const button = document.createElement('button');
+    button.type = 'button';
     const text = document.createElement('span');
     text.className = 'library-card-text';
     const name = document.createElement('strong');
@@ -52,8 +58,39 @@ export function libraryView({ run, notify, current }) {
     const meta = document.createElement('small');
     meta.textContent = familyLabel(card.family);
     text.append(name, meta);
-    item.append(text);
+    button.append(text);
+    const go = document.createElement('span');
+    go.className = 'library-card-go';
+    go.setAttribute('aria-hidden', 'true');
+    go.textContent = '›';
+    button.append(go);
+    button.onclick = () => openCard(card);
+    item.append(button);
     return item;
+  }
+
+  async function openCard(card) {
+    if (opening || busy) {
+      return;
+    }
+    if (!(await replace())) {
+      return;
+    }
+    opening = true;
+    paint();
+    try {
+      await run(async (signal) => {
+        const document = await restoreDraft(card.snapshot, signal);
+        if (!document) {
+          throw new Error('This saved card could not be opened');
+        }
+        document.name = card.name;
+        open(document, `Opened “${card.name}” from the library · device slots are unchanged`);
+      });
+    } finally {
+      opening = false;
+      paint();
+    }
   }
 
   async function refresh() {

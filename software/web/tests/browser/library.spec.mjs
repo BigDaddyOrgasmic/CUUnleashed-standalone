@@ -57,6 +57,14 @@ async function blankClassic(page) {
   await expect(page.locator('#studio-document')).toBeVisible();
 }
 
+async function save(page, name) {
+  await page.locator('#save-library').click();
+  const dialog = page.getByRole('dialog', { name: 'Save to library', exact: true });
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#toast')).toHaveText(`Saved “${name}” to the library`);
+}
+
 test('the library opens empty and says where cards come from', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.locator('#library-empty')).toContainText('No saved cards');
@@ -77,14 +85,8 @@ test('the sidebar reaches the library from another view', async ({ page }) => {
 
 test('the open Studio document saves under a typed name', async ({ page }) => {
   await blankClassic(page);
+  await save(page, 'Front door');
 
-  await page.locator('#save-library').click();
-  const dialog = page.getByRole('dialog', { name: 'Save to library', exact: true });
-  const name = dialog.getByRole('textbox');
-  await name.fill('Front door');
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-
-  await expect(page.locator('#toast')).toHaveText('Saved “Front door” to the library');
   await page.locator('nav [data-view-target="library"]').click();
   await expect(page.locator('#library-list strong')).toHaveText('Front door');
   await expect(page.locator('#library-list small')).toHaveText('MIFARE Classic');
@@ -101,4 +103,42 @@ test('a blank name keeps the dialog open until it is fixed', async ({ page }) =>
   await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await expect(dialog).toContainText('Enter a name');
   await expect(page.locator('#library-list li')).toHaveCount(0);
+});
+
+test('a saved card opens in Studio from the library', async ({ page }) => {
+  await blankClassic(page);
+  await save(page, 'Front door');
+  await page.locator('nav [data-view-target="library"]').click();
+
+  await page.getByRole('button', { name: /Front door/ }).click();
+
+  await expect(page.locator('#studio-document')).toBeVisible();
+  await expect(page.locator('#studio-name')).toHaveText('Front door');
+  await expect(page.locator('#status')).toHaveText(
+    'Opened “Front door” from the library · device slots are unchanged'
+  );
+  await expect(page.locator('#save-library')).toBeEnabled();
+});
+
+test('a dirty document asks before a saved card replaces it', async ({ page }) => {
+  await blankClassic(page);
+  await save(page, 'Front door');
+  await page.locator('#rename').click();
+  const rename = page.getByRole('dialog', { name: 'Rename document', exact: true });
+  await rename.getByRole('textbox').fill('Edited copy');
+  await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.locator('#studio-name')).toHaveText('Edited copy');
+
+  await page.locator('nav [data-view-target="library"]').click();
+  await page.getByRole('button', { name: /Front door/ }).click();
+  const prompt = page.getByRole('dialog', { name: 'Replace the open document?', exact: true });
+  await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('#studio-name')).toHaveText('Edited copy');
+
+  await page.getByRole('button', { name: /Front door/ }).click();
+  await prompt.getByRole('button', { name: 'Replace', exact: true }).click();
+  await expect(page.locator('#studio-name')).toHaveText('Front door');
+  await expect(page.locator('#status')).toHaveText(
+    'Opened “Front door” from the library · device slots are unchanged'
+  );
 });

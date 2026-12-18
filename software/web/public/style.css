@@ -1539,15 +1539,29 @@ body:has(#scan-dialog[open]) {
   list-style: none;
 }
 
-.library-card {
+.library-card > button {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   min-height: 58px;
   padding: 8px 14px 8px 10px;
   border: 1px solid var(--line);
   border-radius: 13px;
   background: var(--panel);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.library-card > button:hover {
+  border-color: var(--accent-line);
+}
+
+.library-card > button:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 
 .library-card-text {
@@ -1566,6 +1580,14 @@ body:has(#scan-dialog[open]) {
 .library-card-text small {
   color: var(--muted);
   font-size: 12px;
+}
+
+.library-card-go {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  padding-right: 2px;
 }
 
 .library-empty {

@@ -69,7 +69,13 @@ let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
 const featureGate = featureGateView();
-const library = libraryView({ run: workspaceTask, notify, current: () => state.document });
+const library = libraryView({
+  run: workspaceTask,
+  notify,
+  current: () => state.document,
+  replace: canReplace,
+  open: openDocument
+});
 const {
   controls: studioControls,
   render,
