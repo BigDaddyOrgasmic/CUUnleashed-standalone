@@ -20,6 +20,9 @@ jobs:
       code: ${{ steps.version.outputs.code }}
     env:
       VERSION_CODE: ${{ needs.meta.outputs.code }}
+      VERSION_NAME: ${{ needs.meta.outputs.name }}
+      CU_KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,6 +43,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VERSION_CODE: ${{ needs.meta.outputs.code }}
+      VERSION_NAME: ${{ needs.meta.outputs.name }}
+      CU_KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v7
         with:
