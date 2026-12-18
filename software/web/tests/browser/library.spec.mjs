@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { RESOURCE_BASE } from '../../../../.cache/web/assets/modules/runtime/assets.mjs';
 
 let errors;
 
@@ -28,6 +30,14 @@ async function clearLibrary(page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route(RESOURCE_BASE + '**', async (route) => {
+    const path = route.request().url().slice(RESOURCE_BASE.length);
+    await route.fulfill({
+      body: await readFile(new URL('../../../../.cache/web/cdn/' + path, import.meta.url)),
+      contentType: 'application/octet-stream',
+      headers: { 'Access-Control-Allow-Origin': '*' }
+    });
+  });
   await page.goto('/#library');
   await clearLibrary(page);
   errors = [];
@@ -36,6 +46,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(() => expect(errors).toEqual([]));
+
+async function blankClassic(page) {
+  await page.locator('nav [data-view-target="studio"]').click();
+  await page.locator('#studio-new').click();
+  if (!(await page.locator('[data-create="1000"]').count())) {
+    await page.locator('#create-all summary').click();
+  }
+  await page.locator('[data-create="1000"]').click();
+  await expect(page.locator('#studio-document')).toBeVisible();
+}
 
 test('the library opens empty and says where cards come from', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
@@ -53,4 +73,32 @@ test('the sidebar reaches the library from another view', async ({ page }) => {
   await expect(page).toHaveURL(/#library$/);
   await expect(page.locator('[data-view-target="library"]')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+});
+
+test('the open Studio document saves under a typed name', async ({ page }) => {
+  await blankClassic(page);
+
+  await page.locator('#save-library').click();
+  const dialog = page.getByRole('dialog', { name: 'Save to library', exact: true });
+  const name = dialog.getByRole('textbox');
+  await name.fill('Front door');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(page.locator('#toast')).toHaveText('Saved “Front door” to the library');
+  await page.locator('nav [data-view-target="library"]').click();
+  await expect(page.locator('#library-list strong')).toHaveText('Front door');
+  await expect(page.locator('#library-list small')).toHaveText('MIFARE Classic');
+  await expect(page.locator('#library-status')).toHaveText('1 saved card');
+});
+
+test('a blank name keeps the dialog open until it is fixed', async ({ page }) => {
+  await blankClassic(page);
+
+  await page.locator('#save-library').click();
+  const dialog = page.getByRole('dialog', { name: 'Save to library', exact: true });
+  await dialog.getByRole('textbox').fill('  ');
+
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(dialog).toContainText('Enter a name');
+  await expect(page.locator('#library-list li')).toHaveCount(0);
 });

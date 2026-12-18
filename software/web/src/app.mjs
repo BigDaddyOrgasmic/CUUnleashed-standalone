@@ -69,7 +69,7 @@ let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
 const featureGate = featureGateView();
-const library = libraryView();
+const library = libraryView({ run: workspaceTask, notify, current: () => state.document });
 const {
   controls: studioControls,
   render,
@@ -95,6 +95,7 @@ const DICTIONARY = 'chameleon-dictionary-v1';
 function controls() {
   studioControls();
   rememberedKeys.setBusy(!!state.controller);
+  library.setReady(!!state.document, !!state.controller);
 }
 
 /** @param {{ label: string, run: () => unknown }} [action] One follow-up the message offers. */
