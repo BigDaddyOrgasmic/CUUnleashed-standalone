@@ -25,6 +25,7 @@ import { $, BLE_PAUSED_TYPES, deviceViews } from './ui/device-view.mjs';
 import { offlineView } from './ui/offline.mjs';
 import { rememberedKeysView } from './ui/remembered-keys.mjs';
 import { featureGateView } from './ui/feature-gate.mjs';
+import { libraryView } from './ui/library.mjs';
 import { decodeSlot } from './device/slots.mjs';
 import {
   blankClassic,
@@ -68,6 +69,7 @@ let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
 const featureGate = featureGateView();
+const library = libraryView();
 const {
   controls: studioControls,
   render,
@@ -169,7 +171,7 @@ const slots = slotView({
 const creation = createView(newDocument, () => state.controller?.abort());
 
 function view(name) {
-  if (!['scan', 'studio', 'slots', 'device'].includes(name)) {
+  if (!['scan', 'studio', 'library', 'slots', 'device'].includes(name)) {
     name = 'scan';
   }
   if (activeView !== name) {
@@ -197,6 +199,9 @@ function view(name) {
     offline.refresh();
     featureGate.refresh();
     rememberedKeys.refresh();
+  }
+  if (name === 'library') {
+    library.refresh();
   }
   if (name === 'slots') {
     // Without a device, the Slots page explains how to connect instead.
