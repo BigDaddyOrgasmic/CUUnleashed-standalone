@@ -95,6 +95,8 @@ jobs:
         run: software/android/scripts/fetch-upstream.sh
       - name: Upstream surface
         run: software/android/scripts/check-upstream-surface.sh
+      - name: Install test dependencies
+        run: python3 -m pip install cryptography==43.0.3
       - name: Python tool tests
         run: python3 -m unittest discover -s resource/tools -p 'test_*.py'
       - name: Build and inject the web bundle
