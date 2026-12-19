@@ -42,6 +42,12 @@ class ReleaseMatch(unittest.TestCase):
             second = archive(tmp, 'b.zip', {'app.mjs': b'one', 'releases/ci.json': b'y'})
             self.assertEqual(compare(first, second), 1)
 
+    def test_firmware_update_packages_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = archive(tmp, 'a.zip', {'app.mjs': b'one', 'updates/x.zip': b'firmware'})
+            second = archive(tmp, 'b.zip', {'app.mjs': b'one'})
+            self.assertEqual(compare(first, second), 1)
+
     def test_an_unreadable_archive_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = archive(tmp, 'a.zip', {'app.mjs': b'one'})

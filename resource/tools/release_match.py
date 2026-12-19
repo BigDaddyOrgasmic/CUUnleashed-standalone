@@ -11,10 +11,11 @@ def contents(path):
             return {
                 info.filename: hashlib.sha256(package.read(info)).hexdigest()
                 for info in package.infolist()
-                # The release manifest carries the source commit and the dirty
-                # flag, which legitimately differ between a local and a CI
-                # build; its content-addressed resources are compared anyway.
-                if not info.is_dir() and not info.filename.startswith('releases/')
+                # `releases/` carries the source commit and dirty flag, which
+                # differ by design; `updates/` holds firmware packages, which a
+                # local build has and an app-only CI build never produces.
+                if not info.is_dir()
+                and not info.filename.startswith(('releases/', 'updates/'))
             }
     except (OSError, BadZipFile) as error:
         raise ValueError(f'unreadable archive: {path}') from error
