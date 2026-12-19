@@ -25,9 +25,6 @@ jobs:
   pages:
     name: Read GitHub Pages URL
     runs-on: ubuntu-latest
-    # Pages needs a paid plan on a private repo; the builds fall back to the
-    # resource base baked into config.json when the URL is unavailable.
-    continue-on-error: true
     permissions:
       pages: read
     outputs:
