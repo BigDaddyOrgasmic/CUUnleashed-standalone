@@ -2,9 +2,10 @@
 
 ## Remotes
 
-`origin` is Forgejo and the mirror of record: push it first, always. `github` is the private
-publish remote; branch commits land there only after a device pass, and the repository opens with
-the first tagged release.
+`origin` is Forgejo and the mirror of record: push it first, always. `github` is the public
+publish remote; branch commits land there only after a device pass. Releases are cut from tags on
+GitHub: the firmware is built and device-tested locally and uploaded by `fw-release.sh`, the app
+comes from CI on an `app-v*` tag, and CI refuses the pair unless both web archives match.
 
 This repository is a fork of [SecLabz/ChameleonUnleashed](https://github.com/SecLabz/ChameleonUnleashed). The Android shell is additive: it lives in `software/android`, and the shim it needs is
 injected at build time. Everything below is the complete list of files this branch changes outside
