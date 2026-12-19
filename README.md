@@ -63,7 +63,7 @@ Connect an Ultra running matching firmware over USB and open
 [192.168.16.1](http://192.168.16.1) in your browser. Use Scan to read a tag, Studio
 to inspect it, and Slots to save it for emulation.
 
-For Bluetooth, open the [web app](https://seclabz.github.io/ChameleonUnleashed/app/),
+For Bluetooth, open the [web app](https://bigdaddyorgasmic.github.io/CUUnleashed-standalone/app/),
 wake the Ultra and choose **Connect Bluetooth** in Chrome or another browser with
 Web Bluetooth support. Safari and Firefox do not provide native Web Bluetooth.
 

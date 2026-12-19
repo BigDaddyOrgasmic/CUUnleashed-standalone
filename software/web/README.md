@@ -4,7 +4,7 @@ Connect an Ultra with matching firmware over USB and open
 [192.168.16.1](http://192.168.16.1). Use one active browser client.
 Internet access is needed to download the matching app resources.
 
-For Bluetooth, open the [web app](https://seclabz.github.io/ChameleonUnleashed/app/), wake the Ultra,
+For Bluetooth, open the [web app](https://bigdaddyorgasmic.github.io/CUUnleashed-standalone/app/), wake the Ultra,
 and choose **Connect Bluetooth** in Chrome or another compatible browser.
 The connection pill (top right on mobile, bottom left on desktop) shows the link
 and battery. After a disconnection it becomes **Reconnect**.

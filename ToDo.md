@@ -86,7 +86,7 @@ Full control, heaviest rebase cost. Only worth it while the UI gates above still
 - [x] Pin the build-tools and the Rust toolchain in the workflow, not `latest`.
 - [x] Cache `~/.cargo`, `software/web/node_modules` and the SDK to keep a run under ten
       minutes.
-- [ ] Firmware releases are built locally, never by CI. Remove the `v*` tag path from `on_push.yml`
+- [x] Firmware releases are built locally, never by CI. Remove the `v*` tag path from `on_push.yml`
       (firmware pipeline + `create_release`), keep the push build as a smoke test, and create the
       release locally with `fw-release.sh`. The app still ships from CI on `app-v*`; a firmware
       release is refused unless the app run of the same commit produced an identical web archive.
