@@ -96,13 +96,14 @@ jobs:
       - name: Upstream surface
         run: software/android/scripts/check-upstream-surface.sh
       - name: Install test dependencies
-        run: python3 -m pip install cryptography==43.0.3
-      - name: Python tool tests
-        run: python3 -m unittest discover -s resource/tools -p 'test_*.py'
+        run: python3 -m pip install pyserial==3.5 cryptography==43.0.3
+      # The LF tests import the built web modules, so the bundle comes first.
       - name: Build and inject the web bundle
         run: |
           export RUSTUP_TOOLCHAIN=$(python3 -c 'import json; print(json.load(open("software/web/build-lock.json"))["rust"])')
           cd software/web && npm ci && cd ../.. && ./dev cdn && make -C software/android web
+      - name: Python tool tests
+        run: python3 -m unittest discover -s resource/tools -p 'test_*.py'
       - name: Node tests
         run: node --test software/web/tests/*.test.mjs software/android/scripts/inject.test.mjs
       - name: Install the SDK
