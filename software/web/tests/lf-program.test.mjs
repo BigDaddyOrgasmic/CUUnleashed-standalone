@@ -5,7 +5,8 @@ import {
   inspectLfChip,
   lfChipInfo,
   prepareLfCopy,
-  programLfCopy
+  programLfCopy,
+  setPasswordAware
 } from '../src/device/lf-program.mjs';
 import { scanLf } from '../src/device/lf-reader.mjs';
 import { restoreDraft, serializeDraft } from '../../../.cache/web/assets/modules/documents/workspace.mjs';
@@ -210,6 +211,26 @@ test('inspection accepts a protocol 2 snapshot and refuses a foreign version', a
   assert.equal(blocks.length, 7);
   assert.equal(blocks[0], before[0]);
   await assert.rejects(inspectLfChip({ command: async () => versioned(3) }), /T55xx/);
+});
+
+test('inspection carries the password flag only while the switch is on', async () => {
+  const sent = [];
+  const device = {
+    command: async (id, payload) => {
+      sent.push([...payload]);
+      return versioned(2);
+    }
+  };
+  await inspectLfChip(device, false);
+  assert.equal(sent.at(-1)[2], 0);
+  await inspectLfChip(device, true);
+  assert.equal(sent.at(-1)[2], 2);
+  setPasswordAware(true);
+  await inspectLfChip(device);
+  assert.equal(sent.at(-1)[2], 2);
+  setPasswordAware(false);
+  await inspectLfChip(device);
+  assert.equal(sent.at(-1)[2], 0);
 });
 
 test('a protocol 2 read-back decodes against its own plan', async () => {

@@ -242,6 +242,13 @@ bool is_slot_enabled(uint8_t,tag_sense_type_t);
             (directory/'nrf_log.h').write_text('#define NRF_LOG_MODULE_REGISTER()\n#define NRF_LOG_ERROR(...) ((void)0)\n#define NRF_LOG_INFO(...) ((void)0)\n')
             for name in ('nrf_log_ctrl.h', 'nrf_log_default_backends.h'):
                 (directory/name).write_text('')
+            (directory/'nrf_power.h').write_text(
+                '#include <stdint.h>\n'
+                'static inline uint32_t sd_power_gpregret_clr(uint32_t a, uint32_t b){(void)a;(void)b;return 0;}\n'
+                'static inline uint32_t sd_power_gpregret_set(uint32_t a, uint32_t b){(void)a;(void)b;return 0;}\n')
+            (directory/'nrf_pwr_mgmt.h').write_text(
+                '#define NRF_PWR_MGMT_SHUTDOWN_GOTO_DFU 2\n'
+                'static inline void nrf_pwr_mgmt_shutdown(int how){(void)how;}\n')
             binary=directory/'api'
             subprocess.run(['cc','-std=c11','-Wall','-Werror','-Wno-unused-parameter','-fsanitize=address,undefined',
                 '-DEXPECTED_RESOURCE_ORIGIN="' + origin + '"',

@@ -92,10 +92,18 @@ async function lfCommand(device, payload) {
   }
 }
 
-export async function inspectLfChip(device) {
+let passwordAware = false;
+
+/* The switch decides whether a scan tries the tag's password at all; the
+ * factory candidates cost a few hundred milliseconds on a locked tag. */
+export function setPasswordAware(on) {
+  passwordAware = Boolean(on);
+}
+
+export async function inspectLfChip(device, withPassword = passwordAware) {
   let bytes;
   try {
-    bytes = await lfCommand(device, prefix(PROTOCOL, 0));
+    bytes = await lfCommand(device, prefix(PROTOCOL, 0, withPassword ? FLAG_SET_PASSWORD : 0));
   } catch (error) {
     if (error.status !== 0x60) {
       throw error;
