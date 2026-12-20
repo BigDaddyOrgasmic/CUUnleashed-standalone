@@ -115,8 +115,12 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
 
 /* The field is already on; the fake never power-cycles on its own. */
 void t55xx_radio_write_page(uint8_t page, uint8_t block, uint32_t word) {
+    /* Page writes are standalone: they own their field cycle. */
     (void)page;
+    assert(!field_on);
+    field_on = true;
     t55xx_radio_write(block, word);
+    field_on = false;
 }
 
 void t55xx_radio_write_here(uint8_t block, uint32_t word) {
