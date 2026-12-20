@@ -217,12 +217,14 @@ async def _search(ctx: Context, table: dict[str, int], kind: str, family: str,
     await _reader_ready(ctx)
     wanted = list(table) if family == "auto" else [family]
     answered = False
+    last_status = None
     for name in wanted:
         reply = await _try_command(ctx, table[name], timeout=timeout)
         if reply is None:
             continue
         answered = True
         status, body = reply
+        last_status = status
         if status == SUCCESS[kind]:
             if table[name] == 2000:
                 return {"found": True, **_classify_a(body)}
@@ -231,7 +233,7 @@ async def _search(ctx: Context, table: dict[str, int], kind: str, family: str,
                     "data_hex": body.hex()}
         if status != NO_TAG[kind]:
             raise ToolError(f"{name} scan failed with device status 0x{status:02x}")
-    result = {"found": False, "family": family, "status": None}
+    result = {"found": False, "family": family, "status": last_status}
     if not answered:
         result["note"] = "the firmware did not answer this family"
     return result
@@ -258,6 +260,19 @@ async def _settle(ctx: Context) -> dict:
         except (CuError, ProtocolError, OSError):
             continue
     raise ToolError("device did not come back after flashing")
+
+
+SIM_FAMILIES = {"off": 0, "a": 1, "b": 2, "v": 3, "em410x": 4, "empty": 5}
+
+
+async def _require_dev(ctx: Context) -> None:
+    if not ctx.device.capabilities:
+        try:
+            await _run(ctx.device.load_capabilities)
+        except (CuError, ProtocolError, OSError) as exc:
+            raise _device_error(exc) from exc
+    if not ctx.device.dev:
+        raise ToolError("this firmware has no dev commands; flash a `./dev build --dev` image")
 
 
 def register(server: MCPServer, ctx: Context) -> None:
@@ -709,7 +724,122 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
 
 
 def _register_dev(server: MCPServer, ctx: Context) -> None:
-    pass
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def dev_status() -> dict:
+        """Fault profile, sim family, link limit, reset reason and log count."""
+        await _require_dev(ctx)
+        _status, body = await _command(ctx, p.DEV["STATS"])
+        body = body.ljust(32, b"\x00")
+        return {"reset": int.from_bytes(body[0:4], "big"),
+                "uptime_ticks": int.from_bytes(body[4:8], "big"),
+                "delay_ms": body[8], "status": body[9], "drop": body[10],
+                "target": int.from_bytes(body[11:13], "big"),
+                "expire_ms": int.from_bytes(body[13:15], "big"),
+                "limit": int.from_bytes(body[15:17], "big"),
+                "log_count": int.from_bytes(body[17:19], "big"), "sim": body[19]}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def dev_log() -> dict:
+        """Read and clear the firmware event ring."""
+        await _require_dev(ctx)
+        _, body = await _command(ctx, p.DEV["LOG"])
+        count = int.from_bytes(body[:2], "big") if len(body) >= 2 else 0
+        entries = []
+        for index in range(count):
+            at = 2 + index * 8
+            if at + 8 > len(body):
+                break
+            entries.append({"uptime_ms": int.from_bytes(body[at:at + 4], "big"),
+                            "category": body[at + 4], "code": body[at + 5]})
+        return {"count": count, "entries": entries}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def dev_fault(
+        delay_ms: Annotated[int, Field(ge=0, le=255, description="reply delay in ms")] = 0,
+        status: Annotated[int, Field(ge=0, le=255, description="reply status override")] = 0,
+        drop: Annotated[int, Field(ge=0, le=255, description="replies to drop, this one included")] = 0,
+        target: Annotated[int, Field(ge=0, le=0xFFFF, description="only this command; 0 all")] = 0,
+        expire_ms: Annotated[int, Field(ge=0, le=0xFFFF, description="expiry; 0 never")] = 0,
+    ) -> dict:
+        """Inject reply delay, status and drops."""
+        await _require_dev(ctx)
+        body = bytes([delay_ms, status, drop]) + target.to_bytes(2, "big") + \
+            expire_ms.to_bytes(2, "big") + b"\x00"
+        try:
+            await _command(ctx, p.DEV["FAULT"], body)
+        except ToolError as exc:
+            if "timed out" not in str(exc):
+                raise
+            # A fault that drops its own reply still armed.
+            return {"delay_ms": delay_ms, "status": status, "drop": drop, "target": target,
+                    "expire_ms": expire_ms, "own_reply_dropped": True}
+        return {"delay_ms": delay_ms, "status": status, "drop": drop, "target": target,
+                "expire_ms": expire_ms}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def dev_sim(
+        family: Annotated[Literal["off", "a", "b", "v", "em410x", "empty"],
+                          Field(description="canned reader fixture")],
+    ) -> dict:
+        """Serve canned reader fixtures for one family."""
+        await _require_dev(ctx)
+        value = SIM_FAMILIES[family]
+        await _command(ctx, p.DEV["SIM"], bytes([value]))
+        return {"sim": family, "family": value}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def dev_ble_limit(
+        limit: Annotated[int, Field(ge=0, le=512, description="NUS payload limit; 0 auto")] = 0,
+    ) -> dict:
+        """Override the BLE payload limit."""
+        await _require_dev(ctx)
+        if limit and not 20 <= limit <= 512:
+            raise ToolError("limit must be 0 (auto) or 20-512")
+        await _command(ctx, p.DEV["BLE_LIMIT"], limit.to_bytes(2, "big"))
+        return {"limit": limit}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def dev_button(
+        index: Annotated[int, Field(ge=0, le=6, description="button function index")],
+    ) -> dict:
+        """Run a button function."""
+        await _require_dev(ctx)
+        await _command(ctx, p.DEV["BUTTON"], bytes([index]))
+        return {"button": index}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def dev_echo(
+        payload_b64: Annotated[str, Field(description="up to 272 bytes of base64")],
+    ) -> dict:
+        """Reflected payload for fragment tests."""
+        await _require_dev(ctx)
+        payload = _unbase64(payload_b64, "payload_b64")
+        if len(payload) > 272:
+            raise ToolError("payload is over 272 bytes")
+        status, body = await _command(ctx, p.DEV["ECHO"], payload)
+        return {"status": status, "body_b64": base64.b64encode(body).decode()}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def dev_mcp(
+        method: Annotated[str, Field(description="JSON-RPC method, e.g. tools/list")],
+        params: Annotated[dict | None, Field(description="JSON-RPC params")] = None,
+    ) -> dict:
+        """Device-side JSON-RPC endpoint (Phase 7 firmware)."""
+        await _require_dev(ctx)
+        request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}})
+        status, body = await _command(ctx, p.DEV["MCP"], request.encode())
+        try:
+            return {"status": status, "result": json.loads(body)}
+        except ValueError:
+            return {"status": status, "body_b64": base64.b64encode(body).decode()}
 
 
 def _register_web(server: MCPServer, ctx: Context) -> None:
