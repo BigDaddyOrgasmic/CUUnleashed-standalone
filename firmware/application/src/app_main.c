@@ -954,6 +954,11 @@ static void run_button_function_by_settings(settings_button_function_t sbf) {
     }
 }
 
+/* Dev hook: run a button function by its settings enum index. */
+void app_run_button_function(uint8_t index) {
+    if (index <= 6) run_button_function_by_settings((settings_button_function_t)index);
+}
+
 /* Leave RF-only startup before a button can change profiles or invoke crypto. */
 static void restart_full_boot(void) {
     tag_emulation_sense_end();

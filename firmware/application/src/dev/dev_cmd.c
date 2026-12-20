@@ -28,6 +28,8 @@ typedef struct {
 
 static fault_t fault;
 static uint32_t fault_set_at;
+static uint8_t sim_family;
+static uint16_t ble_limit;
 
 void dev_cmd_log(uint8_t category, uint16_t code) {
     log_ring[log_head] = (log_entry_t){now_ms, category, (uint8_t)code, 0};
@@ -60,7 +62,12 @@ bool dev_cmd_expired(void) {
     return fault.expire_ms && now_ms - fault_set_at >= fault.expire_ms;
 }
 
-uint16_t dev_cmd_ble_limit(uint16_t limit) { return limit; }
+uint16_t dev_cmd_ble_limit(uint16_t limit) {
+    uint16_t value = ble_limit ? ble_limit : limit;
+    if (value < 20) value = 20;
+    if (value > 512) value = 512;
+    return value;
+}
 
 typedef struct { uint16_t cmd; uint8_t status, length; uint8_t body[16]; } sim_row_t;
 
@@ -85,8 +92,6 @@ static const sim_row_t sim_empty[] = {
     {DATA_CMD_HF15_INVENTORY, STATUS_HF_TAG_NO, 0, {0}},
     {DATA_CMD_EM410X_SCAN, STATUS_LF_TAG_NO_FOUND, 0, {0}},
 };
-
-static uint8_t sim_family;
 
 static const sim_row_t *sim_lookup(uint16_t cmd) {
     const sim_row_t *table = NULL;
@@ -130,6 +135,34 @@ data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, 
         dev_cmd_log(7, sim_family);
         return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
     }
+    if (cmd == DATA_CMD_DEV_BLE_LIMIT) {
+        if (length != 2) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        ble_limit = (uint16_t)(data[0] << 8 | data[1]);      // 0 restores auto
+        dev_cmd_log(8, ble_limit);
+        return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
+    }
+    if (cmd == DATA_CMD_DEV_ECHO) {
+        if (length > NFCA_COMMAND_OUTPUT_BYTES) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        return data_frame_make(cmd, STATUS_SUCCESS, length, data);
+    }
+    if (cmd == DATA_CMD_DEV_BUTTON) {
+        if (length != 1 || data[0] > 6) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        app_run_button_function(data[0]);
+        return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
+    }
+    if (cmd == DATA_CMD_DEV_STATS) {
+        uint8_t out[32] = {0};
+        uint32_t reset = nrf_power_resetreas_get();
+        for (unsigned i = 0; i < 4; i++) out[i] = reset >> (24 - 8 * i);
+        for (unsigned i = 0; i < 4; i++) out[4 + i] = (now_ms / 1000) >> (24 - 8 * i);
+        out[8] = fault.delay_ms; out[9] = fault.status; out[10] = fault.drop;
+        out[11] = fault.target >> 8; out[12] = fault.target;
+        out[13] = fault.expire_ms >> 8; out[14] = fault.expire_ms;
+        out[15] = ble_limit >> 8; out[16] = ble_limit;
+        out[17] = log_count >> 8; out[18] = log_count;
+        out[19] = sim_family;
+        return data_frame_make(cmd, STATUS_SUCCESS, sizeof(out), out);
+    }
     if (cmd == DATA_CMD_DEV_LOG) {
         uint8_t out[2 + LOG_ENTRIES * 8];
         out[0] = log_count >> 8; out[1] = log_count;
@@ -153,6 +186,8 @@ void dev_cmd_init(void) {
     log_head = log_count = now_ms = 0;
     memset(&fault, 0, sizeof(fault));
     fault_set_at = 0;
+    sim_family = 0;
+    ble_limit = 0;
 }
 
 #else

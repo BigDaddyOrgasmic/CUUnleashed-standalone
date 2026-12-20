@@ -93,9 +93,32 @@ static void test_sim_family(void) {
     puts("dev sim: ok");
 }
 
+static void test_limit_echo_button_stats(void) {
+    dev_cmd_init();
+    assert(dev_cmd_ble_limit(4096) == 512);
+    assert(dev_cmd_ble_limit(244) == 244);
+    uint8_t limit[2] = {0, 5};
+    assert(dev_cmd_handle(DATA_CMD_DEV_BLE_LIMIT, 0, 2, limit) != NULL);
+    assert(dev_cmd_ble_limit(244) == 20);
+
+    uint8_t payload[NFCA_COMMAND_OUTPUT_BYTES] = {1, 2, 3};
+    data_frame_tx_t *echo = dev_cmd_handle(DATA_CMD_DEV_ECHO, 0, sizeof(payload), payload);
+    assert(echo != NULL);
+    assert(tx_buffer[9] == 1 && tx_buffer[10] == 2);
+
+    uint8_t index = 3;
+    assert(dev_cmd_handle(DATA_CMD_DEV_BUTTON, 0, 1, &index) != NULL);
+
+    data_frame_tx_t *stats = dev_cmd_handle(DATA_CMD_DEV_STATS, 0, 0, NULL);
+    assert(stats != NULL && tx.length == 9 + 32 + 1);
+    assert(tx_buffer[9] == 0 && tx_buffer[12] == 4);   // reset reason
+    puts("dev misc: ok");
+}
+
 int main(void) {
     test_log_ring_wraps_and_clears();
     test_fault_delay_and_drop();
     test_sim_family();
+    test_limit_echo_button_stats();
     return 0;
 }
