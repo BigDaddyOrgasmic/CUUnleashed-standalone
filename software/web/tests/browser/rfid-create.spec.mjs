@@ -265,22 +265,24 @@ test('the password switch reveals the field and refuses an invalid value', async
   await expect(page.locator('#lf-password')).toBeVisible();
   await expect(page.locator('#lf-old-password')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Check target', exact: true }).click();
   const error = page.locator('#lf-password-error');
+  const check = page.getByRole('button', { name: 'Check target', exact: true });
+  await expect(check).toBeDisabled();
   await expect(error).toContainText('8 hexadecimal characters');
-  await expect(page.getByRole('heading', { name: 'Program a tag', exact: true })).toBeVisible();
 
   await page.locator('#lf-password').fill('DEAD');
-  await page.getByRole('button', { name: 'Check target', exact: true }).click();
-  await expect(error).toContainText('8 hexadecimal characters');
+  await expect(check).toBeDisabled();
+  await page.locator('#lf-password').fill('20206666');
+  await expect(check).toBeEnabled();
+  await expect(error).toHaveText('');
 
   await page.locator('#lf-old-password').fill('ZZ');
-  await page.locator('#lf-password').fill('20206666');
-  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  await expect(check).toBeDisabled();
   await expect(error).toContainText('current password');
 
   await page.locator('#lf-old-password').fill('12345678');
-  await page.getByRole('button', { name: 'Check target', exact: true }).click();
+  await expect(check).toBeEnabled();
+  await check.click();
   await expect(page.getByRole('heading', { name: 'Program this target?' })).toBeVisible();
 
   expect(commands[0].slice(0, 3)).toEqual([2, 1, 2]);

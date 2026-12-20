@@ -52,7 +52,7 @@ export async function copyLfToTag(source, signal, onProgress) {
   const newLabel = document.createElement('label');
   newLabel.className = 'field';
   newLabel.htmlFor = 'lf-password';
-  newLabel.textContent = 'New password';
+  newLabel.textContent = 'New password (required)';
   const password = document.createElement('input');
   password.id = 'lf-password';
   password.className = 'dialog-input';
@@ -61,10 +61,14 @@ export async function copyLfToTag(source, signal, onProgress) {
   password.placeholder = '20206666';
   password.hidden = true;
   newLabel.hidden = true;
+  const passwordHint = document.createElement('p');
+  passwordHint.className = 'memory-hint';
+  passwordHint.textContent = '4 bytes as 8 hexadecimal characters, for example 20206666.';
+  passwordHint.hidden = true;
   const oldLabel = document.createElement('label');
   oldLabel.className = 'field';
   oldLabel.htmlFor = 'lf-old-password';
-  oldLabel.textContent = 'Current password (only if the tag already has one)';
+  oldLabel.textContent = 'Current password (optional, only if the tag has one)';
   const oldPassword = document.createElement('input');
   oldPassword.id = 'lf-old-password';
   oldPassword.className = 'dialog-input';
@@ -77,34 +81,43 @@ export async function copyLfToTag(source, signal, onProgress) {
   passwordError.id = 'lf-password-error';
   passwordError.className = 'memory-hint';
   passwordError.setAttribute('role', 'alert');
-  settings.append(setLabel, newLabel, password, oldLabel, oldPassword, passwordError);
+  settings.append(setLabel, newLabel, password, passwordHint, oldLabel, oldPassword, passwordError);
 
+  // An empty current password is allowed: the firmware tries its factory keys.
   function passwordProblem() {
     if (!setSwitch.checked) {
-      return '';
+      return { field: null, message: '' };
     }
     if (!/^[0-9a-f]{8}$/i.test(password.value.replace(/\s/g, ''))) {
-      return 'Enter the 4-byte password as 8 hexadecimal characters.';
+      return { field: password, message: 'Enter the 4-byte password as 8 hexadecimal characters.' };
     }
     if (oldPassword.value.trim() && !/^[0-9a-f]{8}$/i.test(oldPassword.value.replace(/\s/g, ''))) {
-      return 'Enter the 4-byte current password as 8 hexadecimal characters.';
+      return {
+        field: oldPassword,
+        message: 'Enter the 4-byte current password as 8 hexadecimal characters, or leave it empty.'
+      };
     }
-    return '';
+    return { field: null, message: '' };
   }
 
   setSwitch.onchange = () => {
     password.hidden = !setSwitch.checked;
     newLabel.hidden = !setSwitch.checked;
+    passwordHint.hidden = !setSwitch.checked;
     oldPassword.hidden = !setSwitch.checked;
     oldLabel.hidden = !setSwitch.checked;
-    passwordError.textContent = '';
+    const problem = passwordProblem();
+    passwordError.textContent = problem.message;
+    confirm.disabled = problem.field !== null;
     if (setSwitch.checked) {
       password.focus();
     }
   };
+  // Live feedback: the confirm button stays disabled until the values parse.
   for (const field of [password, oldPassword]) {
     field.oninput = () => {
-      passwordError.textContent = '';
+      passwordError.textContent = passwordProblem().message;
+      confirm.disabled = setSwitch.checked && passwordProblem().field !== null;
     };
   }
 
@@ -163,9 +176,9 @@ export async function copyLfToTag(source, signal, onProgress) {
       return;
     }
     const problem = passwordProblem();
-    passwordError.textContent = problem;
-    if (problem) {
-      (password.value.trim() ? oldPassword : password).focus();
+    passwordError.textContent = problem.message;
+    if (problem.field) {
+      problem.field.focus();
       return;
     }
     {
