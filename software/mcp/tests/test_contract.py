@@ -1,6 +1,6 @@
 """Constants must match the firmware headers byte for byte."""
-from pathlib import Path
 import re
+from pathlib import Path
 
 from cu_mcp import protocol
 

@@ -1,4 +1,5 @@
 """Wire constants shared with the firmware. See data_cmd.h and net/ble_api.h."""
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,3 +33,76 @@ DEV = {
     "FAULT": 1500, "LOG": 1501, "BLE_LIMIT": 1502, "SIM": 1503,
     "STATS": 1504, "ECHO": 1505, "BUTTON": 1506, "MCP": 1510,
 }
+
+
+class ProtocolError(ValueError):
+    pass
+
+
+def lrc(data: bytes) -> int:
+    return (0x100 - (sum(data) & 0xFF)) & 0xFF
+
+
+def encode_frame(cmd: int, payload: bytes = b"", status: int = 0) -> bytes:
+    if len(payload) > MAX_BODY:
+        raise ProtocolError("frame body too large")
+    head = bytearray(bytes([SOF, 0]) + struct.pack("!HHH", cmd, status, len(payload)) + b"\x00")
+    head[1] = lrc(bytes(head[:1]))
+    head[8] = lrc(bytes(head[:8]))
+    return bytes(head) + payload + bytes([lrc(payload)])
+
+
+class Frame:
+    __slots__ = ("body", "status")
+
+    def __init__(self, status: int, body: bytes):
+        self.status = status
+        self.body = body
+
+
+class FrameDecoder:
+    def __init__(self) -> None:
+        self._reset()
+
+    def _reset(self) -> None:
+        self._buf = bytearray()
+        self._length = 0
+        self._head = (0, 0)
+
+    def push(self, data: bytes) -> list[tuple[int, int, bytes]]:
+        frames = []
+        for byte in data:
+            self._buf.append(byte)
+            size = len(self._buf)
+            if size == 1 and byte != SOF:
+                self._reset()
+                continue
+            if size == 2 and byte != lrc(bytes(self._buf[:1])):
+                self._reset()
+                continue
+            if size == 9:
+                _, _, cmd, status, length = struct.unpack("!BBHHH", self._buf[:8])
+                if length > MAX_BODY or self._buf[8] != lrc(bytes(self._buf[:8])):
+                    self._reset()
+                    continue
+                self._length, self._head = length, (cmd, status)
+            elif size > 9 and size == 10 + self._length:
+                if byte != lrc(bytes(self._buf[9:9 + self._length])):
+                    self._reset()
+                    continue
+                frames.append((*self._head, bytes(self._buf[9:9 + self._length])))
+                self._reset()
+        return frames
+
+
+def encode_ble_request(correlation: int, operation: int, lease: int = 0,
+                       argument: int = 0, body: bytes = b"") -> bytes:
+    if len(body) > BLE_BODY_MAX:
+        raise ProtocolError("web API body too large")
+    return struct.pack("!BIBIH", BLE_VERSION, correlation, operation, lease, argument) + body
+
+
+def decode_ble_reply(payload: bytes) -> tuple[int, bool, bytes]:
+    if len(payload) < BLE_RESPONSE_HEADER or payload[0] != BLE_VERSION:
+        raise ProtocolError("malformed web API reply")
+    return payload[5] << 8 | payload[6], bool(payload[7]), payload[8:]
