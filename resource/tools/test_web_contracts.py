@@ -254,6 +254,13 @@ bool is_slot_enabled(uint8_t,tag_sense_type_t);
             subprocess.run([str(binary)],check=True)
 
 
+class ConnectPolicy(unittest.TestCase):
+    def test_self_stays_quoted_beside_the_catalogue_origin(self):
+        self.assertEqual(resource_connect('https://cdn.example/'),
+                         "'self' " + CATALOGUE_ORIGIN + ' https://cdn.example/')
+        self.assertEqual(resource_connect(''), "'self' " + CATALOGUE_ORIGIN)
+
+
 class WebBuildTests(unittest.TestCase):
     def test_resource_base_derives_only_the_csp_origin(self):
         for base, expected in [
