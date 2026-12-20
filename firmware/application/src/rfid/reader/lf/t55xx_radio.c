@@ -72,7 +72,7 @@ static void exchange_timeslot(void) {
     if (transfer.password) {
         send_bits(transfer.word, 32);
         send_bit(false);
-        send_bits(7, 3);
+        send_bits(transfer.block, 3);
         return;
     }
     send_bit(transfer.write);
