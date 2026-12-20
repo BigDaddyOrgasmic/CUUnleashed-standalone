@@ -21,7 +21,7 @@
 
 #define CAPTURE_SAMPLES RF_LF_CAPTURE_SAMPLES
 
-static uint8_t frame[64];
+static uint8_t frame[80];
 static unsigned frame_bits;
 static unsigned frames;
 static bool in_frame;
@@ -115,8 +115,7 @@ void request_timeslot(uint32_t time_us, timeslot_callback_t callback) {
 bool t55xx_read_samples(const uint16_t *samples, size_t count,
     const t55xx_demod_t *demod, uint32_t *word) {
     (void)samples;
-    (void)demod;
-    if (count != CAPTURE_SAMPLES) {
+    if (count != CAPTURE_SAMPLES || demod->clock_cycles == 0) {
         return false;
     }
     *word = reply_word;
@@ -132,10 +131,12 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
     }
     demod->configuration = reply_word;
     demod->modulation = 1;
+    demod->clock_cycles = 64;
+    demod->sample_offset = 16;
     return true;
 }
 
-/* Password frames: opcode, 32-bit key, 0 lock bit, address.
+/* Password frames: opcode, 32-bit key, lock bit, 32-bit data on a write, address.
  * Plain frames: opcode, lock bit, 32-bit data on a write, address. */
 static unsigned expect_frame(uint8_t *out, uint32_t word, bool lock, uint8_t block,
     bool password) {
@@ -146,7 +147,7 @@ static unsigned expect_frame(uint8_t *out, uint32_t word, bool lock, uint8_t blo
         for (unsigned i = 32; i > 0; i--) {
             out[at++] = (word >> (i - 1)) & 1;
         }
-        out[at++] = 0;
+        out[at++] = lock;
     } else {
         out[at++] = lock;
         for (unsigned i = lock ? 32 : 0; i > 0; i--) {
@@ -159,33 +160,60 @@ static unsigned expect_frame(uint8_t *out, uint32_t word, bool lock, uint8_t blo
     return at;
 }
 
-static void expect_last_frame(uint32_t word, bool lock, uint8_t block, bool password) {
-    uint8_t expected[64];
-    unsigned length = expect_frame(expected, word, lock, block, password);
+/* A login and its data share one frame: opcode, key, lock 1, data, address. */
+static unsigned expect_auth_write(uint8_t *out, uint32_t key, uint32_t data, uint8_t block) {
+    unsigned at = 0;
+    out[at++] = (T5577_OPCODE_PAGE0 >> 1) & 1;
+    out[at++] = T5577_OPCODE_PAGE0 & 1;
+    for (unsigned i = 32; i > 0; i--) {
+        out[at++] = (key >> (i - 1)) & 1;
+    }
+    out[at++] = 1;
+    for (unsigned i = 32; i > 0; i--) {
+        out[at++] = (data >> (i - 1)) & 1;
+    }
+    for (unsigned i = 3; i > 0; i--) {
+        out[at++] = (block >> (i - 1)) & 1;
+    }
+    return at;
+}
+
+static void expect_last(uint8_t *expected, unsigned length) {
     assert(frame_bits == length);
     assert(memcmp(frame, expected, length) == 0);
 }
 
+static void expect_last_frame(uint32_t word, bool lock, uint8_t block, bool password) {
+    uint8_t expected[80];
+    expect_last(expected, expect_frame(expected, word, lock, block, password));
+}
+
+static void expect_last_auth_write(uint32_t key, uint32_t data, uint8_t block) {
+    uint8_t expected[80];
+    expect_last(expected, expect_auth_write(expected, key, data, block));
+}
+
 int main(void) {
+    /* The caller has decoded nothing yet; the detect has to work regardless. */
     t55xx_demod_t demod = {0};
     uint32_t word;
 
-    /* A read login carries the key and still delivers the requested block. */
-    assert(t55xx_radio_read_auth(0, 0x20206666u, &demod, &word));
+    assert(t55xx_radio_detect_auth(0x20206666u, &demod));
     assert(capture_arms == 1);
     assert(frames == 1);
+    expect_last_frame(0x20206666u, false, 0, true);
+    assert(demod.clock_cycles == 64);
+
+    /* A read login carries the key and still delivers the requested block. */
+    assert(t55xx_radio_read_auth(0, 0x20206666u, &demod, &word));
+    assert(capture_arms == 2);
     expect_last_frame(0x20206666u, false, 0, true);
     assert(word == reply_word);
 
     /* The requested address decides which block comes back, not a fixed 7. */
     assert(t55xx_radio_read_auth(5, 0x20206666u, &demod, &word));
-    assert(capture_arms == 2);
-    expect_last_frame(0x20206666u, false, 5, true);
-
-    /* A detect is an authenticated read of block 0. */
-    assert(t55xx_radio_detect_auth(0x20206666u, &demod));
     assert(capture_arms == 3);
-    expect_last_frame(0x20206666u, false, 0, true);
+    expect_last_frame(0x20206666u, false, 5, true);
 
     /* A plain write keeps its shape and arms nothing. */
     t55xx_radio_write(3, 0xDEADBEEFu);
@@ -195,7 +223,12 @@ int main(void) {
     /* A login on its own programs block 7 and arms nothing. */
     t55xx_radio_password(0x12345678u);
     assert(capture_arms == 3);
-    expect_last_frame(0x12345678u, false, 7, true);
+    expect_last_auth_write(0x12345678u, 0x12345678u, 7);
+
+    /* Changing the key keeps the old one in the frame and writes the new one. */
+    t55xx_radio_write_auth(7, 0x12345678u, 0xA5A5A5A5u);
+    assert(capture_arms == 3);
+    expect_last_auth_write(0x12345678u, 0xA5A5A5A5u, 7);
 
     return 0;
 }

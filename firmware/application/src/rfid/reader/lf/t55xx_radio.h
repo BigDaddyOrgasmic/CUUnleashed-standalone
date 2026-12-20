@@ -5,6 +5,7 @@ bool t55xx_radio_detect(t55xx_demod_t *demod);
 bool t55xx_radio_read(uint8_t block,
     const t55xx_demod_t *demod, uint32_t *word);
 void t55xx_radio_write(uint8_t block, uint32_t word);
+void t55xx_radio_write_here(uint8_t block, uint32_t word);
 void t55xx_radio_password(uint32_t password);
 void t55xx_radio_begin(void);
 void t55xx_radio_end(void);
@@ -13,3 +14,5 @@ bool t55xx_radio_read_here(uint8_t block, const t55xx_demod_t *demod, uint32_t *
 bool t55xx_radio_detect_here(t55xx_demod_t *demod);
 bool t55xx_radio_read_auth(uint8_t block, uint32_t password, const t55xx_demod_t *demod, uint32_t *word);
 bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod);
+/* Login and write in one frame; the key travels with the data. */
+void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word);

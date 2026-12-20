@@ -102,6 +102,22 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
     }
 }
 
+/* The field is already on; the fake never power-cycles on its own. */
+void t55xx_radio_write_here(uint8_t block, uint32_t word) {
+    assert(field_on);
+    t55xx_radio_write(block, word);
+}
+
+/* Login and write in one frame. */
+void t55xx_radio_write_auth(uint8_t block, uint32_t key, uint32_t word) {
+    assert(field_on);
+    order[writes++] = 9;
+    if (locked && !unlocked && key == password) {
+        unlocked = true;
+    }
+    t55xx_radio_write(block, word);
+}
+
 static void reset(void) {
     memset(memory, 0, sizeof(memory));
     memory[0] = 0x00148041;

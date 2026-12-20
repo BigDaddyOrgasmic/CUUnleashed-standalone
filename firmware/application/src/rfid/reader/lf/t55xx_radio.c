@@ -30,6 +30,7 @@ static struct {
      * opcode; a plain page-0 write leaves it 0. */
     bool password;
     uint32_t word;
+    uint32_t data;
 } transfer;
 
 static void capture(nrf_saadc_value_t *values, size_t count) {
@@ -69,9 +70,13 @@ static void exchange_timeslot(void) {
     send_bits(T5577_OPCODE_PAGE0, 2);
     if (transfer.password) {
         /* A password command carries the 32-bit password straight after the
-         * opcode, then a 0 lock bit and the address (lf_t55xx_data.c:49). */
+         * opcode, then the lock bit, the data on a write and the address
+         * (lf_t55xx_data.c:49). */
         send_bits(transfer.word, 32);
-        send_bit(false);
+        send_bit(transfer.write);
+        if (transfer.write) {
+            send_bits(transfer.data, 32);
+        }
         send_bits(transfer.block, 3);
     } else {
         send_bit(transfer.write);
@@ -132,6 +137,18 @@ void t55xx_radio_end(void) {
 void t55xx_radio_password_here(uint32_t word) {
     transfer.block = 7;
     transfer.word = word;
+    transfer.data = word;
+    transfer.write = true;
+    transfer.password = true;
+    request_timeslot(40000, exchange_timeslot);
+    bsp_delay_ms(PROGRAM_SETTLE_MS);
+}
+
+/* The key rides in the frame, so no separate login is needed. */
+void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
+    transfer.block = block;
+    transfer.word = password;
+    transfer.data = word;
     transfer.write = true;
     transfer.password = true;
     request_timeslot(40000, exchange_timeslot);
@@ -139,25 +156,29 @@ void t55xx_radio_password_here(uint32_t word) {
 }
 
 /* A locked tag needs the password inside the same frame as the read. */
+static bool capture_auth(uint8_t block, uint32_t password) {
+    samples = rf_lf_workspace();
+    transfer.block = block;
+    transfer.word = password;
+    transfer.write = false;
+    transfer.password = true;
+    capture_active = false;
+    sample_count = 0;
+    request_timeslot(40000, exchange_timeslot);
+    autotimer *timer = bsp_obtain_timer(0);
+    while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
+        bsp_wdt_feed();
+    }
+    bsp_return_timer(timer);
+    capture_active = false;
+    lf_125khz_radio_saadc_disable();
+    return sample_count == CAPTURE_SAMPLES;
+}
+
 bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
     const t55xx_demod_t *demod, uint32_t *word) {
-    samples = rf_lf_workspace();
     for (unsigned attempt = 0; attempt < 2; attempt++) {
-        transfer.block = block;
-        transfer.word = password;
-        transfer.write = false;
-        transfer.password = true;
-        capture_active = false;
-        sample_count = 0;
-        request_timeslot(40000, exchange_timeslot);
-        autotimer *timer = bsp_obtain_timer(0);
-        while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
-            bsp_wdt_feed();
-        }
-        bsp_return_timer(timer);
-        capture_active = false;
-        lf_125khz_radio_saadc_disable();
-        if (sample_count == CAPTURE_SAMPLES &&
+        if (capture_auth(block, password) &&
             t55xx_read_samples(samples, sample_count, demod, word)) {
             return true;
         }
@@ -165,11 +186,15 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
     return false;
 }
 
+/* Decoding blocks needs the alignment and levels only the detect supplies. */
 bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod) {
-    samples = rf_lf_workspace();
-    uint32_t word;
-    return t55xx_radio_read_auth(0, password, demod, &word) &&
-        t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed);
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        if (capture_auth(0, password) &&
+            t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool t55xx_radio_read_here(uint8_t block,
@@ -190,15 +215,9 @@ bool t55xx_radio_detect_here(t55xx_demod_t *demod) {
 }
 
 void t55xx_radio_password(uint32_t password) {
-    transfer.block = 7;
-    transfer.word = password;
-    transfer.write = true;
-    transfer.password = true;
-    start_lf_125khz_radio();
-    bsp_delay_ms(FIELD_SETTLE_MS);
-    request_timeslot(40000, exchange_timeslot);
-    bsp_delay_ms(PROGRAM_SETTLE_MS);
-    stop_lf_125khz_radio();
+    t55xx_radio_begin();
+    t55xx_radio_password_here(password);
+    t55xx_radio_end();
 }
 
 bool t55xx_radio_read(uint8_t block,
@@ -212,16 +231,19 @@ bool t55xx_radio_read(uint8_t block,
     return false;
 }
 
-void t55xx_radio_write(uint8_t block, uint32_t word) {
+void t55xx_radio_write_here(uint8_t block, uint32_t word) {
     transfer.block = block;
     transfer.word = word;
     transfer.write = true;
     transfer.password = false;
-    start_lf_125khz_radio();
-    bsp_delay_ms(FIELD_SETTLE_MS);
     request_timeslot(40000, exchange_timeslot);
     bsp_delay_ms(PROGRAM_SETTLE_MS);
-    stop_lf_125khz_radio();
+}
+
+void t55xx_radio_write(uint8_t block, uint32_t word) {
+    t55xx_radio_begin();
+    t55xx_radio_write_here(block, word);
+    t55xx_radio_end();
 }
 
 bool t55xx_radio_detect(t55xx_demod_t *demod) {
