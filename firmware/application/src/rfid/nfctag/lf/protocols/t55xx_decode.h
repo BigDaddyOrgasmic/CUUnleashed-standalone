@@ -18,8 +18,6 @@ typedef struct {
  * Keep the command-to-capture timing identical when reusing sample_offset. */
 bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
     void (*keepalive)(void));
-bool t55xx_detect_samples_rate(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
-    void (*keepalive)(void), uint8_t rate);
 bool t55xx_read_samples(const uint16_t *samples, size_t count,
     const t55xx_demod_t *demod, uint32_t *word);
 bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation);

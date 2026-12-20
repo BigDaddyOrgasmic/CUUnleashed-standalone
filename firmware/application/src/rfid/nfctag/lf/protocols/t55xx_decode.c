@@ -3,11 +3,9 @@
 
 #include <string.h>
 
+/* Config bits 18..20 index these. Samples run at one per carrier cycle, so the
+ * value is both the tag's bit rate and its bit cell in samples. */
 static const uint16_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
-/* The same rates as samples per bit: the sampler runs at one sample per carrier
- * cycle, so a bit is 64 samples at RF/64 and 128 at RF/32. Both readings are
- * accepted; the field-clock values above also describe the rate itself. */
-static const uint16_t clock_samples[] = {512, 256, 128, 102, 82, 64, 41, 32};
 /* PSK2/3 cannot be distinguished reliably from a single repeated block.
  * Only PSK1 is identified here; ambiguous captures remain inconclusive. */
 static const uint8_t modulations[] = {8, 5, 7, 4, 6, 0, 16, 24, 1};
@@ -18,7 +16,7 @@ bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation
     unsigned blocks = (word >> 5) & 7;
     unsigned carrier = (word >> 10) & 3;
     return (key == 0 || key == 6) && !(word & 0x0fe20000u) && blocks != 0 &&
-        (clocks[(word >> 18) & 7] == clock || clock_samples[(word >> 18) & 7] == clock) &&
+        clocks[(word >> 18) & 7] == clock &&
         ((word >> 12) & 31) == modulation &&
         carrier < 3 && (modulation == 1 || carrier == 0);
 }
@@ -154,7 +152,7 @@ static bool signal_limits(const uint16_t *samples, size_t count, t55xx_demod_t *
 }
 
 static bool detect_internal(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
-    void (*keepalive)(void), int only_rate) {
+    void (*keepalive)(void)) {
     t55xx_demod_t limits = {0};
     t55xx_demod_t phase_limits = {0};
     if (!samples || !demod || !signal_limits(samples, count, &limits, false)) {
@@ -162,17 +160,12 @@ static bool detect_internal(const uint16_t *samples, size_t count, t55xx_demod_t
     }
     signal_limits(samples, count, &phase_limits, true);
     for (unsigned rate = 0; rate < sizeof(clocks) / sizeof(clocks[0]); rate++) {
-        if (only_rate >= 0 && rate_order[rate] != (unsigned)only_rate) {
-            continue;
-        }
-        for (unsigned shape = 0; shape < 2; shape++) {
         for (unsigned modulation = 0; modulation < sizeof(modulations); modulation++) {
             t55xx_demod_t best = {0};
             unsigned best_margin = 0;
             for (unsigned inverted = 0; inverted < 2; inverted++) {
                 t55xx_demod_t candidate = {
-                    .clock_cycles = shape ? clock_samples[rate_order[rate]]
-                                          : clocks[rate_order[rate]],
+                    .clock_cycles = clocks[rate_order[rate]],
                     .modulation = modulations[modulation],
                     .inverted = inverted != 0,
                     .level_low = limits.level_low,
@@ -237,10 +230,9 @@ static bool detect_internal(const uint16_t *samples, size_t count, t55xx_demod_t
                     }
                 }
             }
-            if (best_margin) {
-                *demod = best;
-                return true;
-            }
+        if (best_margin) {
+            *demod = best;
+            return true;
         }
         }
     }
@@ -249,13 +241,7 @@ static bool detect_internal(const uint16_t *samples, size_t count, t55xx_demod_t
 
 bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
     void (*keepalive)(void)) {
-    return detect_internal(samples, count, demod, keepalive, -1);
-}
-
-/* Same search limited to one rate, for a caller that just transmitted at it. */
-bool t55xx_detect_samples_rate(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
-    void (*keepalive)(void), uint8_t rate) {
-    return detect_internal(samples, count, demod, keepalive, rate & 7);
+    return detect_internal(samples, count, demod, keepalive);
 }
 
 bool t55xx_read_samples(const uint16_t *samples, size_t count,

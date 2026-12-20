@@ -50,6 +50,8 @@ class T55xxDecoder(unittest.TestCase):
         cls.decoder.t55xx_detect_samples.restype = ctypes.c_bool
         cls.decoder.t55xx_read_samples.argtypes = [ctypes.POINTER(ctypes.c_uint16), ctypes.c_size_t, ctypes.POINTER(Demod), ctypes.POINTER(ctypes.c_uint32)]
         cls.decoder.t55xx_read_samples.restype = ctypes.c_bool
+        cls.decoder.t55xx_configuration_valid.argtypes = [ctypes.c_uint32, ctypes.c_uint16, ctypes.c_uint8]
+        cls.decoder.t55xx_configuration_valid.restype = ctypes.c_bool
 
     @classmethod
     def tearDownClass(cls):
@@ -119,11 +121,17 @@ class T55xxDecoder(unittest.TestCase):
             found, demod = self.detect(self.waveform(config, clock, 8))
             self.assertTrue(found, clock)
             self.assertEqual(demod.configuration, config)
+            self.assertEqual(demod.clock, clock)
         for index, carrier in enumerate((2, 4, 8)):
             config = 0x00141041 | (index << 10)
             found, demod = self.detect(self.waveform(config, 64, 1))
             self.assertTrue(found, carrier)
             self.assertEqual(demod.configuration, config)
+
+    def test_configuration_only_validates_at_its_own_rate(self):
+        config = (2 << 18) | 0x80E8
+        self.assertTrue(self.decoder.t55xx_configuration_valid(config, 32, 8))
+        self.assertFalse(self.decoder.t55xx_configuration_valid(config, 128, 8))
 
     def test_real_chameleon_captures_with_drifting_envelope(self):
         for filename, expected in [('t55xx_config_capture.bin.gz', 0x00148041),
@@ -132,6 +140,7 @@ class T55xxDecoder(unittest.TestCase):
             found, demod = self.detect(capture)
             self.assertTrue(found)
             self.assertEqual(demod.configuration, expected)
+            self.assertEqual(demod.clock, [8, 16, 32, 40, 50, 64, 100, 128][expected >> 18 & 7])
 
     def test_nrz_long_ones_are_not_confused_with_transition_spikes(self):
         capture = gzip.decompress((ROOT / 'resource/tools/tests/t55xx_nrz_capture.bin.gz').read_bytes())
