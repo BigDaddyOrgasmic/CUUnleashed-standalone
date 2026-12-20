@@ -109,7 +109,7 @@ void lf_125khz_radio_saadc_disable(void) {}
 /* The real timing function lives in t55xx_radio.c; keep the expected rate in
  * step with it so the recorded bits are classified at the right scale. */
 static void use_clock(uint8_t index) {
-    static const uint8_t rates[] = {128, 64, 32, 40, 50, 64, 100, 128};
+    static const uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
     clock_rate = rates[index & 7];
     t55xx_radio_set_clock(index);
 }

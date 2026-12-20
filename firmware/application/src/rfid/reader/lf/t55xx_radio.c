@@ -176,7 +176,8 @@ static uint32_t sdebug[6];
 
 /* The downlink must run at the tag's rate or nothing decodes. */
 void t55xx_radio_set_clock(uint8_t clock) {
-    static const uint8_t rates[] = {128, 64, 32, 40, 50, 64, 100, 128};
+    /* Same order as the decoder's clocks[]: the field is a plain index. */
+    static const uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
     frame_clock = rates[clock & 7];
 }
 
