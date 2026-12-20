@@ -4,6 +4,10 @@
 #include <string.h>
 
 static const uint16_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
+/* The same rates as samples per bit: the sampler runs at one sample per carrier
+ * cycle, so a bit is 64 samples at RF/64 and 128 at RF/32. Both readings are
+ * accepted; the field-clock values above also describe the rate itself. */
+static const uint16_t clock_samples[] = {512, 256, 128, 102, 82, 64, 41, 32};
 /* PSK2/3 cannot be distinguished reliably from a single repeated block.
  * Only PSK1 is identified here; ambiguous captures remain inconclusive. */
 static const uint8_t modulations[] = {8, 5, 7, 4, 6, 0, 16, 24, 1};
@@ -14,7 +18,8 @@ bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation
     unsigned blocks = (word >> 5) & 7;
     unsigned carrier = (word >> 10) & 3;
     return (key == 0 || key == 6) && !(word & 0x0fe20000u) && blocks != 0 &&
-        clocks[(word >> 18) & 7] == clock && ((word >> 12) & 31) == modulation &&
+        (clocks[(word >> 18) & 7] == clock || clock_samples[(word >> 18) & 7] == clock) &&
+        ((word >> 12) & 31) == modulation &&
         carrier < 3 && (modulation == 1 || carrier == 0);
 }
 
@@ -157,12 +162,14 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
     }
     signal_limits(samples, count, &phase_limits, true);
     for (unsigned rate = 0; rate < sizeof(clocks) / sizeof(clocks[0]); rate++) {
+        for (unsigned shape = 0; shape < 2; shape++) {
         for (unsigned modulation = 0; modulation < sizeof(modulations); modulation++) {
             t55xx_demod_t best = {0};
             unsigned best_margin = 0;
             for (unsigned inverted = 0; inverted < 2; inverted++) {
                 t55xx_demod_t candidate = {
-                    .clock_cycles = clocks[rate_order[rate]],
+                    .clock_cycles = shape ? clock_samples[rate_order[rate]]
+                                          : clocks[rate_order[rate]],
                     .modulation = modulations[modulation],
                     .inverted = inverted != 0,
                     .level_low = limits.level_low,
@@ -231,6 +238,7 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
                 *demod = best;
                 return true;
             }
+        }
         }
     }
     return false;
