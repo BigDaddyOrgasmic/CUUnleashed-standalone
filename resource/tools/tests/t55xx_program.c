@@ -103,6 +103,7 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
     if (locked && !unlocked) {
         return;
     }
+    unreadable_mask &= ~(1u << block);
     memory[block] = corrupt_write ? word ^ 1 : word;
     if (block == 7) {
         password = memory[7];
@@ -259,11 +260,24 @@ int main(void) {
     assert(lf_t55xx_command(request, 20, output, &length) == STATUS_CMD_ERR);
     assert(writes == 1 && memory[0] == 0x00148041);
 
-    /* A read-only broadcast tag is not found. */
+    /* A blank tag has no readable configuration; every block still gets written
+     * and the tag becomes readable as programming proceeds. */
+    reset();
+    request[1] = 1;
+    memory[0] = 0;
+    unreadable_mask = 0x7f;
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[0] == bytes_to_num(output + 37, 4) && output[3] == 2);
+
+    /* A broadcast-only tag looks exactly like a blank one, so it plans; the
+     * program run then finds out whether the writes land. */
     reset();
     request[1] = 1;
     broadcast_only = true;
-    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_NO_FOUND);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
     assert(writes == 0);
 
     /* The text-mode and AOR bits survive the plan. */

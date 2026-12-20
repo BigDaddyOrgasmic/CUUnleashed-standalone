@@ -295,14 +295,22 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
         return STATUS_LF_TAG_OK;
     }
+    /* A blank tag transmits a constant stream, which has no verifiable
+     * polarity and therefore never detects. That is the normal state of a tag
+     * about to be written, so an unreadable configuration means blank unless
+     * the password bit says the tag is merely closed. */
     uint32_t active_key = 0;
     bool locked_mode = false;
+    bool blank_mode = false;
     if (!detected) {
-        if (!(demod.configuration & T5577_PWD) ||
-            !unlock(old_keys, old_count, &demod, &active_key)) {
-            return (demod.configuration & T5577_PWD) ? STATUS_LF_TAG_LOGIN_REQUIRED : STATUS_LF_TAG_NO_FOUND;
+        if (demod.configuration & T5577_PWD) {
+            if (!unlock(old_keys, old_count, &demod, &active_key)) {
+                return STATUS_LF_TAG_LOGIN_REQUIRED;
+            }
+            locked_mode = true;
+        } else {
+            blank_mode = true;
         }
-        locked_mode = true;
     }
     if (locked_mode) {
         t55xx_radio_begin();
@@ -326,10 +334,11 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         desired[0] &= ~T5577_PWD;
     }
     uint32_t existing_password = 0;
-    bool password_readable = read_block(7, locked_mode, active_key, &demod, &existing_password);
+    bool password_readable = !blank_mode &&
+        read_block(7, locked_mode, active_key, &demod, &existing_password);
     uint32_t wanted_password = set_password ? new_password : 0;
     unsigned required = (1u << count) - 1;
-    if ((output[2] & required) != required) {
+    if (!blank_mode && (output[2] & required) != required) {
         return STATUS_CMD_ERR;
     }
     if (demod.modulation <= 1 || ((desired[0] >> 12) & 31) <= 1) {
@@ -346,6 +355,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     for (unsigned block = 0; block < count; block++) {
         unchanged &= bytes_to_num(output + 4 + block * 4, 4) == desired[block];
     }
+    /* An unreadable block 7 forces a write; equality alone does not. */
     unchanged &= password_readable && existing_password == wanted_password;
     output[3] = unchanged ? 1 : 0;
     output[36] = count;
@@ -382,7 +392,9 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
      * already carries the key that reopens it. The chip switches to the new key
      * immediately, so every later frame has to carry that one. */
     uint32_t frame_key = active_key;
-    if (password_readable && existing_password != wanted_password) {
+    /* Block 7 is written whenever its value cannot be confirmed: on a blank tag
+     * it is unreadable, and leaving a blank key behind would make the tag open. */
+    if (!password_readable || existing_password != wanted_password) {
         write_block(7, locked_mode, frame_key, wanted_password);
         if (locked_mode) {
             frame_key = wanted_password;
