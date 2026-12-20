@@ -74,15 +74,15 @@ static void exchange_timeslot(void) {
          * opcode, then the lock bit, the data on a write and the address
          * (lf_t55xx_data.c:49). */
         send_bits(transfer.word, 32);
-        send_bit(false);
+        send_bit(transfer.write);
         if (transfer.write) {
             send_bits(transfer.data, 32);
         }
         send_bits(transfer.block, 3);
     } else {
-        /* The lock bit is the write-protect flag, not the direction: upstream
-         * and PM3 send 0 for writes too, the data alone marks the write. */
-        send_bit(false);
+        /* This tag family wants 1 in the lock field for a write; with 0 the
+         * frame is accepted but nothing is programmed. */
+        send_bit(transfer.write);
         if (transfer.write) {
             send_bits(transfer.word, 32);
         }
