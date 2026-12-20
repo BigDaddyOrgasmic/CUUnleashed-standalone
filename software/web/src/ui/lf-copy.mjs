@@ -59,12 +59,12 @@ export async function copyLfToTag(source, signal, onProgress) {
   password.inputMode = 'text';
   password.pattern = '[0-9a-fA-F]{8}';
   password.autocomplete = 'off';
-  password.placeholder = '20206666';
   password.hidden = true;
   newLabel.hidden = true;
   const passwordHint = document.createElement('p');
   passwordHint.className = 'memory-hint';
-  passwordHint.textContent = '4 bytes as 8 hexadecimal characters, for example 20206666.';
+  passwordHint.textContent =
+    '4 bytes, 8 hex characters. Leave the switch off to remove an existing password: block 7 is written blank.';
   passwordHint.hidden = true;
   const oldLabel = document.createElement('label');
   oldLabel.className = 'field';
@@ -76,7 +76,6 @@ export async function copyLfToTag(source, signal, onProgress) {
   oldPassword.inputMode = 'text';
   oldPassword.pattern = '[0-9a-fA-F]{8}';
   oldPassword.autocomplete = 'off';
-  oldPassword.placeholder = 'Tried automatically';
   oldPassword.hidden = true;
   oldLabel.hidden = true;
   const passwordError = document.createElement('p');

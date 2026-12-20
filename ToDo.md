@@ -206,6 +206,9 @@ and its file evidence.
 - [ ] Constrain hex fields to their character set and exact length while typing, not only on
       submit: filter input in `lf-password`, `lf-old-password` and the other `dialog-input` hex
       fields, and keep paste friendly (clean before truncating, never rely on `maxLength` alone).
+- [ ] No placeholder text inside the password fields; put the format and the **clear** path in the
+      label hint instead ("switch off writes block 7 blank"), so a cleared field is not mistaken for
+      a missing value.
 - [ ] Stop browser caching of the dev server: `./dev serve` already sends `Cache-Control: no-store`
       plus `Clear-Site-Data` on the document, but a stale bundle across restarts still bit. Give the
       dev page a per-start revision query on `app.mjs` (or a fresh port automatically) so a fix is

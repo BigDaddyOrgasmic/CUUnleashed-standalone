@@ -26,6 +26,9 @@ static volatile bool capture_active;
 static struct {
     uint8_t block;
     bool write;
+    /* Password commands carry a 1 in the sequence bit that follows the
+     * opcode; a plain page-0 write leaves it 0. */
+    bool password;
     uint32_t word;
 } transfer;
 
