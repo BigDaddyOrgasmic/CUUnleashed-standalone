@@ -80,3 +80,16 @@ async def test_battery_and_settings(tmp_path, backend):
         changed = await call(client, "settings_set", json='{"setting": "sleep", "value": 60}')
     assert battery.structured_content == {"mv": 4516, "percent": 100}
     assert not changed.is_error, text(changed)
+
+
+@pytest.mark.anyio
+async def test_sniff_round_trip(tmp_path, backend):
+    server = create_server(Settings(cache=tmp_path), backend)
+    async with Client(server) as client:
+        await reader(client)
+        started = await call(client, "sniff_start", band="hf")
+        batch = await call(client, "sniff_read")
+        stopped = await call(client, "sniff_stop")
+    assert not started.is_error, text(started)
+    assert batch.structured_content["frames"] == 1
+    assert stopped.structured_content == {"sniffing": None}

@@ -54,6 +54,10 @@ class FakeBackend:
         if cmd == 1025: return Frame(0, b"\x11\xa4\x64")
         if cmd == 1034: return Frame(0, json.dumps({"animation": 1, "sleep": 30}).encode())
         if cmd == 1090: return self._envelope(payload)
+        if cmd in (2036, 2037):
+            if payload[:1] == b"\x01":
+                return Frame(p.STATUS_SUCCESS, b"\x00\x08\x11\x22")
+            return Frame(p.STATUS_SUCCESS, b"")
         if self.dev and cmd in p.DEV.values() and cmd != p.DEV["ECHO"]:
             return Frame(p.STATUS_SUCCESS, b"")
         raise ProtocolError(f"fake: unhandled command {cmd}")

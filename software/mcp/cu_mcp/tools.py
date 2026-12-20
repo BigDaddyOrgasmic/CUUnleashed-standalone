@@ -660,8 +660,10 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
         """Start a live sniff on one band."""
         cmd = 2036 if band == "hf" else 2037
         await _reader_ready(ctx)
+        reply = await _run(functools.partial(ctx.device.call, cmd, bytes([0, gain]), timeout_s))
+        if reply.status != p.STATUS_SUCCESS:
+            raise ToolError(f"sniff start refused: 0x{reply.status:02x}")
         ctx.sniff_cmd = cmd
-        await _command(ctx, cmd, bytes([0, gain]), timeout_s)
         return {"sniffing": band, "gain": gain}
 
     @server.tool(annotations=RO, structured_output=True)
@@ -672,20 +674,22 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
         """Drain one batch of sniffed frames."""
         if ctx.sniff_cmd is None:
             raise ToolError("call sniff_start first")
-        status, body = await _command(ctx, ctx.sniff_cmd, b"\x01")
+        reply = await _run(ctx.device.call, ctx.sniff_cmd, b"\x01")
+        body = reply.body[:max]
         frames, at = 0, 0
         while at + 2 <= len(body):
             bits = int.from_bytes(body[at:at + 2], "big") & 0x7FFF
             at += 2 + (bits + 7) // 8
             frames += 1
-        return {"status": status, "frames": frames, "data_b64": base64.b64encode(body).decode()}
+        return {"status": reply.status, "frames": frames,
+                "data_b64": base64.b64encode(body).decode()}
 
     @server.tool(annotations=ACT, structured_output=True)
     @guard(ctx.settings, read_only=True)
     async def sniff_stop() -> dict:
         """Stop the live sniff."""
         if ctx.sniff_cmd is not None:
-            await _command(ctx, ctx.sniff_cmd, b"\x02")
+            await _run(ctx.device.call, ctx.sniff_cmd, b"\x02")
             ctx.sniff_cmd = None
         return {"sniffing": None}
 
