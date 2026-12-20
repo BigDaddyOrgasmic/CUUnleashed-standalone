@@ -79,6 +79,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
+        # A browser may hold an older bundle across dev-server restarts.
+        self.send_header('Clear-Site-Data', '"cache"')
         self.send_header('Content-Security-Policy', CSP)
         self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()

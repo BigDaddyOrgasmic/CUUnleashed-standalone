@@ -200,3 +200,13 @@ and its file evidence.
       before a slot type is picked, instead of guessing from a clone blink. Reuse the existing
       `hf search` and `lf search` probes and the 14A SAK/ATQA report; an optional new
       `SettingsButtonTagDetect` action would make it usable without a phone.
+
+## 12. Form field hardening
+
+- [ ] Constrain hex fields to their character set and exact length while typing, not only on
+      submit: filter input in `lf-password`, `lf-old-password` and the other `dialog-input` hex
+      fields, and keep paste friendly (clean before truncating, never rely on `maxLength` alone).
+- [ ] Stop browser caching of the dev server: `./dev serve` already sends `Cache-Control: no-store`
+      plus `Clear-Site-Data` on the document, but a stale bundle across restarts still bit. Give the
+      dev page a per-start revision query on `app.mjs` (or a fresh port automatically) so a fix is
+      never masked by the cache.

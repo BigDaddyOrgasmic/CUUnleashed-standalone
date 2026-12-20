@@ -162,7 +162,8 @@ export async function prepareLfCopy(device, source, options = {}) {
     !chip ||
     blocks.some((_, index) => chip[index] === null) ||
     ((blocks[0] >>> 5) & 7) + 1 !== blocks.length ||
-    (blocks[0] ^ chip[0]) & 0xf0000011
+    // Bit 4 (PWD) legitimately changes when the plan sets a password.
+    (blocks[0] ^ chip[0]) & 0xf0000001
   ) {
     throw new Error('Invalid T55xx write plan');
   }

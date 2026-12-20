@@ -272,11 +272,12 @@ test('the password switch reveals the field and refuses an invalid value', async
 
   await page.locator('#lf-password').fill('DEAD');
   await expect(check).toBeDisabled();
-  await page.locator('#lf-password').fill('20206666');
+  await page.locator('#lf-password').fill('zz 20 20-66 66');
+  await expect(page.locator('#lf-password')).toHaveValue('20206666');
   await expect(check).toBeEnabled();
   await expect(error).toHaveText('');
 
-  await page.locator('#lf-old-password').fill('ZZ');
+  await page.locator('#lf-old-password').fill('12');
   await expect(check).toBeDisabled();
   await expect(error).toContainText('current password');
 

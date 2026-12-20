@@ -56,7 +56,8 @@ export async function copyLfToTag(source, signal, onProgress) {
   const password = document.createElement('input');
   password.id = 'lf-password';
   password.className = 'dialog-input';
-  password.maxLength = 11;
+  password.inputMode = 'text';
+  password.pattern = '[0-9a-fA-F]{8}';
   password.autocomplete = 'off';
   password.placeholder = '20206666';
   password.hidden = true;
@@ -72,7 +73,8 @@ export async function copyLfToTag(source, signal, onProgress) {
   const oldPassword = document.createElement('input');
   oldPassword.id = 'lf-old-password';
   oldPassword.className = 'dialog-input';
-  oldPassword.maxLength = 11;
+  oldPassword.inputMode = 'text';
+  oldPassword.pattern = '[0-9a-fA-F]{8}';
   oldPassword.autocomplete = 'off';
   oldPassword.placeholder = 'Tried automatically';
   oldPassword.hidden = true;
@@ -116,6 +118,11 @@ export async function copyLfToTag(source, signal, onProgress) {
   // Live feedback: the confirm button stays disabled until the values parse.
   for (const field of [password, oldPassword]) {
     field.oninput = () => {
+      // Keep only hex digits so a stray space or letter cannot pass by eye.
+      const clean = field.value.replace(/[^0-9a-f]/gi, '').slice(0, 8);
+      if (clean !== field.value) {
+        field.value = clean;
+      }
       passwordError.textContent = passwordProblem().message;
       confirm.disabled = setSwitch.checked && passwordProblem().field !== null;
     };

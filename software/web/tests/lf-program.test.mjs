@@ -224,3 +224,22 @@ test('a protocol 2 read-back decodes against its own plan', async () => {
   const actual = await programLfCopy(device, plan);
   assert.deepEqual(actual.slice(0, 3), desired.slice(0, 3));
 });
+
+test('a plan that turns the password bit on is accepted', async () => {
+  const device = {
+    check() {},
+    async command(_command, data) {
+      if (data[1] !== 1) {
+        return planReply(2);
+      }
+      // The firmware sets T5577_PWD (bit 4) in the desired configuration.
+      const bytes = planReply(2);
+      const view = new DataView(bytes.buffer);
+      view.setUint32(37, view.getUint32(37) | 0x10);
+      return bytes;
+    }
+  };
+  const plan = await prepareLfCopy(device, source, { setPassword: true, password: '20206666' });
+  assert.equal((plan.blocks[0] & 0x10) !== 0, true);
+  assert.equal(plan.protocol, 2);
+});
