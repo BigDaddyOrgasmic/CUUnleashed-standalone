@@ -341,7 +341,10 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     if (!blank_mode && (output[2] & required) != required) {
         return STATUS_CMD_ERR;
     }
-    if (demod.modulation <= 1 || ((desired[0] >> 12) & 31) <= 1) {
+    /* A blank tag has no observed modulation; the word about to be written is
+     * the only source. */
+    unsigned verifiable_mod = blank_mode ? ((desired[0] >> 12) & 31) : demod.modulation;
+    if (verifiable_mod <= 1 || ((desired[0] >> 12) & 31) <= 1) {
         for (unsigned block = 1; block < count; block++) {
             if (desired[block] == 0 || desired[block] == UINT32_MAX) {
                 /* Verify data both before and after the configuration changes.
