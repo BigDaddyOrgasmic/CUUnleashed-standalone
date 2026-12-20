@@ -26,7 +26,7 @@ typedef struct {
 #define WEB_RECOVERY_CRC (WEB_RECOVERY_FOOTER + offsetof(web_recovery_descriptor_t, crc))
 #define WEB_UPDATE_METADATA 0x3b000u
 #define WEB_UPDATE_START 0x3c000u
-#define WEB_UPDATE_END 0xc7000u
+#define WEB_UPDATE_END 0xc9000u
 #define WEB_UPDATE_MAX (WEB_UPDATE_END - WEB_RECOVERY_START)
 #define WEB_UPDATE_PAGE 4096u
 #define WEB_UPDATE_COMMIT (WEB_UPDATE_METADATA + WEB_UPDATE_PAGE - sizeof(uint32_t))
