@@ -50,7 +50,7 @@ not to upstream, and survive a merge unchanged unless upstream adopts them.
 - `software/web/src/device/bluetooth.mjs` discovery call and error binding.
 - `software/web/tests/native-bluetooth.test.mjs` covers the self-install.
 - `firmware/application/src/rfid/reader/lf/lf_t55xx.h` command 3033 version 2: flag byte, old-key tail, factory keys.
-- `firmware/application/src/rfid/reader/lf/lf_t55xx.c` unlocks a protected T55xx, blanks or sets block 7 per flag.
+- `firmware/application/src/rfid/reader/lf/lf_t55xx.c` unlocks a protected T55xx, blanks or sets block 7 per flag, maps every EM clock onto config bits 18..20 and retries a snapshot.
 - `resource/tools/build_recovery.py` adds the catalogue origin to the recovery CSP connect-src.
 - `resource/tools/test_lf_protocols.py` the T55xx programming checks moved to `test_t55xx_write.py`.
 - `resource/tools/tests/t55xx_program.c` version 2 harness plus the password scenarios.
@@ -63,3 +63,11 @@ not to upstream, and survive a merge unchanged unless upstream adopts them.
 - `software/web/tests/browser/rfid-create.spec.mjs` password switch check in the copy flow.
 - `software/web/tests/browser/device-settings.spec.mjs` dictionary catalogue check.
 - `.github/workflows/on_push.yml` firmware builds on pushes only; release tags are built locally.
+- `firmware/application/src/rfid/reader/lf/t55xx_radio.c` absolute T55xx frame at every bit rate, addressed block-0 detect.
+- `firmware/application/src/rfid/reader/lf/t55xx_radio.h` detect counters, no frame clock.
+- `firmware/application/src/rfid/nfctag/lf/protocols/t55xx_decode.c` rate is a bit cell in samples, full-range detect only.
+- `firmware/application/src/rfid/nfctag/lf/protocols/t55xx_decode.h` drops the single-rate entry point.
+- `resource/tools/tests/t55xx_radio_frame.c` absolute frame timing and detect retry assertions.
+- `software/web/src/device/lf-reader.mjs` records the reported radio clock.
+- `software/web/src/documents/workspace.mjs` accepts every T55xx clock.
+- `software/web/tests/workspace.test.mjs` clock round-trip.
