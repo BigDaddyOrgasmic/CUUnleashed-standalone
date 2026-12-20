@@ -64,7 +64,7 @@ static void send_bits(uint32_t value, unsigned bits) {
 static void exchange_timeslot(void) {
     gap(START_GAP_US);
     send_bits(T5577_OPCODE_PAGE0, 2);
-    send_bit(false);
+    send_bit(transfer.password);
     if (transfer.write) {
         send_bits(transfer.word, 32);
     }
@@ -97,6 +97,18 @@ static bool read_capture(uint8_t block) {
     return sample_count == CAPTURE_SAMPLES;
 }
 
+void t55xx_radio_password(uint32_t password) {
+    transfer.block = 7;
+    transfer.word = password;
+    transfer.write = true;
+    transfer.password = true;
+    start_lf_125khz_radio();
+    bsp_delay_ms(FIELD_SETTLE_MS);
+    request_timeslot(40000, exchange_timeslot);
+    bsp_delay_ms(PROGRAM_SETTLE_MS);
+    stop_lf_125khz_radio();
+}
+
 bool t55xx_radio_read(uint8_t block,
     const t55xx_demod_t *demod, uint32_t *word) {
     for (unsigned attempt = 0; attempt < 2; attempt++) {
@@ -112,6 +124,7 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
     transfer.block = block;
     transfer.word = word;
     transfer.write = true;
+    transfer.password = false;
     start_lf_125khz_radio();
     bsp_delay_ms(FIELD_SETTLE_MS);
     request_timeslot(40000, exchange_timeslot);

@@ -131,7 +131,7 @@ static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u};
 /* The password command opens a protected tag; a full snapshot confirms it. */
 static bool try_password(uint32_t key, t55xx_demod_t *demod) {
     uint8_t probe[LF_T55XX_SNAPSHOT_BYTES];
-    t55xx_radio_write(7, key);
+    t55xx_radio_password(key);
     t55xx_demod_t next = *demod;
     if (!snapshot(probe, &next)) {
         return false;
@@ -291,12 +291,16 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         t55xx_radio_write(0, desired[0]);
     }
     if (set_password) {
-        /* The tag answers reads only in password mode from here on. */
-        t55xx_radio_write(7, wanted_password);
+        /* The tag answers reads only in password mode from here on; refresh the
+         * login before every verification attempt. */
+        t55xx_radio_password(wanted_password);
     }
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
     bool complete = false;
     for (unsigned attempt = 0; attempt < 2 && !complete; attempt++) {
+        if (set_password && attempt) {
+            t55xx_radio_password(wanted_password);
+        }
         complete = snapshot(verified, &demod);
         for (unsigned block = 0; block < count && complete; block++) {
             complete = (verified[2] & (1u << block)) &&

@@ -45,16 +45,18 @@ bool t55xx_radio_read(uint8_t block,
     return true;
 }
 
+void t55xx_radio_password(uint32_t word) {
+    assert(writes < 10);
+    order[writes++] = 9;
+    if (locked && !unlocked && word == password) {
+        unlocked = true;
+    }
+}
+
 void t55xx_radio_write(uint8_t block, uint32_t word) {
     assert(block < 8 && writes < 10);
     order[writes++] = block;
     if (locked && !unlocked) {
-        if (block != 7 || word != password) {
-            return;
-        }
-        /* Only the matching password command opens the tag; it does not
-         * program block 7 by itself. */
-        unlocked = true;
         return;
     }
     memory[block] = corrupt_write ? word ^ 1 : word;
@@ -266,7 +268,7 @@ int main(void) {
     /* The new key opens the tag afterwards. */
     locked = true;
     unlocked = false;
-    t55xx_radio_write(7, 0xdeadbeef);
+    t55xx_radio_password(0xdeadbeef);
     assert(unlocked);
 
     /* An unprotected tag takes the same flags without a login. */
