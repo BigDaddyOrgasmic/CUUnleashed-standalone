@@ -383,6 +383,19 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     if (unchanged) {
         return STATUS_LF_TAG_OK;
     }
+    /* On a blank tag nothing is readable before the configuration lands, so it
+     * goes first and the tag is re-detected; a change keeps the safe order of
+     * data first and configuration last. */
+    bool config_written = false;
+    if (blank_mode) {
+        write_block(0, false, 0, desired[0]);
+        uint8_t fresh_output[LF_T55XX_SNAPSHOT_BYTES];
+        t55xx_demod_t fresh;
+        if (snapshot(fresh_output, &fresh)) {
+            demod = fresh;
+        }
+        config_written = true;
+    }
     for (uint8_t block = 1; block < count; block++) {
         if (bytes_to_num(output + 4 + block * 4, 4) == desired[block]) {
             continue;
@@ -412,7 +425,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     }
     /* Commit the new modulation last, after checking every data block under
      * the old configuration. Never repeat a write after an uncertain result. */
-    if (desired[0] != demod.configuration) {
+    if (!config_written && desired[0] != demod.configuration) {
         write_block(0, locked_mode, frame_key, desired[0]);
     }
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
