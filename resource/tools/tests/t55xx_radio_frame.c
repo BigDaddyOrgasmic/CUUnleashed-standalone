@@ -129,6 +129,12 @@ bool t55xx_read_samples(const uint16_t *samples, size_t count,
     return true;
 }
 
+bool t55xx_detect_samples_rate(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
+    void (*keepalive)(void), uint8_t rate) {
+    (void)rate;
+    return t55xx_detect_samples(samples, count, demod, keepalive);
+}
+
 bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
     void (*keepalive)(void)) {
     (void)samples;
