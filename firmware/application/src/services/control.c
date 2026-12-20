@@ -24,6 +24,9 @@
 #include "ble_main.h"
 #include "classic_batch.h"
 #include "classic_job.h"
+#ifdef PROJECT_CU_DEV
+#include "dev/dev_cmd.h"
+#endif
 
 static uint32_t session, next_session, renewed;
 static device_mode_t previous_mode;
@@ -62,6 +65,9 @@ void web_session_poll(void) {
     unsigned disconnected = atomic_exchange(&disconnected_sources, 0);
     if (session && (disconnected & (1u << session_source))) web_session_end();
     if (end_after_tearoff && !web_tearoff_active()) web_session_end();
+#ifdef PROJECT_CU_DEV
+    if (session && dev_cmd_expired()) web_session_end();
+#endif
     if (session && app_timer_cnt_diff_compute(app_timer_cnt_get(), renewed) >= APP_TIMER_TICKS(30000)) {
         web_session_end();
     }

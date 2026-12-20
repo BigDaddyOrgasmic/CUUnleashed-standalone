@@ -21,10 +21,13 @@ static log_entry_t log_ring[LOG_ENTRIES];
 static uint16_t log_head, log_count;
 static uint16_t now_ms;
 
-void dev_cmd_init(void) {
-    memset(log_ring, 0, sizeof(log_ring));
-    log_head = log_count = now_ms = 0;
-}
+typedef struct {
+    uint8_t delay_ms, status, drop;
+    uint16_t target, expire_ms;
+} fault_t;
+
+static fault_t fault;
+static uint32_t fault_set_at;
 
 void dev_cmd_log(uint8_t category, uint16_t code) {
     log_ring[log_head] = (log_entry_t){now_ms, category, (uint8_t)code, 0};
@@ -36,8 +39,44 @@ bool dev_cmd_active(void) { return true; }
 
 void dev_cmd_tick(void) { now_ms++; }
 
+void dev_cmd_fault_before(uint16_t cmd) {
+    if (!fault.delay_ms || (fault.target && fault.target != cmd)) return;
+    nrf_delay_ms(fault.delay_ms);
+}
+
+bool dev_cmd_fault_mutate(data_frame_tx_t *reply) {
+    if (fault.target && fault.target != ((reply->buffer[2] << 8) | reply->buffer[3])) return true;
+    if (fault.drop) { fault.drop--; return false; }
+    if (fault.status) {
+        reply->buffer[4] = 0;
+        reply->buffer[5] = fault.status;
+        reply->buffer[8] = data_frame_lrc(reply->buffer, 8);
+        reply->buffer[reply->length - 1] = data_frame_lrc(reply->buffer + 9, reply->length - 10);
+    }
+    return true;
+}
+
+bool dev_cmd_expired(void) {
+    return fault.expire_ms && now_ms - fault_set_at >= fault.expire_ms;
+}
+
+uint16_t dev_cmd_ble_limit(uint16_t limit) { return limit; }
+bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length) {
+    (void)cmd; (void)status; (void)output; (void)capacity; (void)length; return false;
+}
+
 data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     (void)status; (void)length; (void)data;
+    if (cmd == DATA_CMD_DEV_FAULT) {
+        if (length != 8) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        fault.delay_ms = data[0]; fault.status = data[1]; fault.drop = data[2];
+        fault.target = (uint16_t)(data[3] << 8 | data[4]);
+        fault.expire_ms = (uint16_t)(data[5] << 8 | data[6]);
+        fault_set_at = now_ms;
+        dev_cmd_log(6, fault.status);
+        if (fault.drop) fault.drop--;   // the fault reply itself consumes one
+        return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
+    }
     if (cmd == DATA_CMD_DEV_LOG) {
         uint8_t out[2 + LOG_ENTRIES * 8];
         out[0] = log_count >> 8; out[1] = log_count;
@@ -56,12 +95,11 @@ data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, 
     return NULL;
 }
 
-void dev_cmd_fault_before(uint16_t cmd) { (void)cmd; }
-bool dev_cmd_fault_mutate(data_frame_tx_t *reply) { (void)reply; return false; }
-bool dev_cmd_expired(void) { return false; }
-uint16_t dev_cmd_ble_limit(uint16_t limit) { return limit; }
-bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length) {
-    (void)cmd; (void)status; (void)output; (void)capacity; (void)length; return false;
+void dev_cmd_init(void) {
+    memset(log_ring, 0, sizeof(log_ring));
+    log_head = log_count = now_ms = 0;
+    memset(&fault, 0, sizeof(fault));
+    fault_set_at = 0;
 }
 
 #else
