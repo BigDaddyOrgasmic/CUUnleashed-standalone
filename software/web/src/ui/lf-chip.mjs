@@ -1,4 +1,5 @@
 import { lfChipInfo } from '../device/lf-program.mjs';
+import { passwordScan } from '../runtime/lf-password.mjs';
 
 export function renderLfChip(container, blocks) {
   const info = lfChipInfo(blocks);
@@ -54,5 +55,20 @@ export function renderLfChip(container, blocks) {
 
   body.append(note);
   details.append(summary, body);
-  container.replaceChildren(fact, details);
+
+  const children = [fact];
+  /* A protected tag answers nothing but its ID, which looks exactly like this.
+   * Keep the hint out of the details so it is visible without opening them. */
+  if (blocks === null && !passwordScan()) {
+    const hint = document.createElement('p');
+    hint.className = 'memory-hint';
+    const link = document.createElement('a');
+    link.id = 'lf-password-hint';
+    link.href = '#device';
+    link.textContent = 'Try the default passwords';
+    hint.append('A password protected tag reads like this. ', link, '.');
+    children.push(hint);
+  }
+  children.push(details);
+  container.replaceChildren(...children);
 }

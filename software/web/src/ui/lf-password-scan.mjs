@@ -1,4 +1,4 @@
-import { experimental, onFeaturesChange } from '../runtime/features.mjs';
+import { experimental, onFeaturesChange, setExperimental } from '../runtime/features.mjs';
 import { passwordScan, setPasswordScan } from '../runtime/lf-password.mjs';
 import { setPasswordAware } from '../device/lf-program.mjs';
 
@@ -25,7 +25,17 @@ export function lfPasswordScanView(options = {}) {
     setPasswordAware(toggle.checked);
   };
 
+  /* Deep link target: open the gate if needed, then show and focus the row. */
+  function reveal() {
+    if (!experimental(options.storage)) {
+      setExperimental(true, options.storage);
+    }
+    paint();
+    row.scrollIntoView({ block: 'center' });
+    toggle.focus({ preventScroll: true });
+  }
+
   onFeaturesChange(paint);
   paint();
-  return { refresh: paint };
+  return { refresh: paint, reveal };
 }

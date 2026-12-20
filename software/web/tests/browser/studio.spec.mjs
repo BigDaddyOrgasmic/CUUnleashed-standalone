@@ -1292,6 +1292,28 @@ for (const [configuration, state, password] of [
   });
 }
 
+test('an unidentified RFID tag links to the default password option', async ({ page }) => {
+  await page.route('**/api/command/3033?*', (route) => {
+    const reply = Buffer.alloc(38);
+    reply.set([0, 0x40, 1]);
+    return route.fulfill({ body: reply });
+  });
+  await page.locator('[data-scan-mode=rfid]').click();
+  await scan(page);
+
+  const hint = page.locator('#lf-password-hint');
+  await expect(page.locator('#lf-chip')).toContainText('password protected');
+  await expect(hint).toHaveAttribute('href', '#device');
+  await hint.click();
+
+  await expect(page).toHaveURL(/#device$/);
+  await expect(page.locator('#lf-password-scan-row')).toBeVisible();
+  await expect(page.locator('#lf-password-scan')).toBeFocused();
+  await expect(page.locator('#feature-gate-toggle')).toHaveAttribute('aria-checked', 'true');
+  // Shown, not decided: the preference stays off until the user checks it.
+  await expect(page.locator('#lf-password-scan')).not.toBeChecked();
+});
+
 test('Ultralight C copy requests a masked target key and writes only user data', async ({ page }) => {
   const call = await createEngine(
     await readFile(

@@ -70,7 +70,7 @@ let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
 const featureGate = featureGateView();
-lfPasswordScanView();
+const lfPasswordScan = lfPasswordScanView();
 const library = libraryView({
   run: workspaceTask,
   notify,
@@ -1709,6 +1709,17 @@ document.addEventListener('click', (event) => {
       menu.open = false;
     }
   });
+});
+
+/* The unidentified-chip hint links here: show the option, do not decide for the user. */
+document.addEventListener('click', (event) => {
+  if (!event.target.closest?.('#lf-password-hint')) {
+    return;
+  }
+  event.preventDefault();
+  view('device');
+  lfPasswordScan.reveal();
+  featureGate.refresh();
 });
 
 document.addEventListener('keydown', (event) => {
