@@ -48,6 +48,8 @@ When merging a newer upstream tag, re-apply each row instead of taking upstream'
 - `firmware/application/src/utils/dataframe.c` exports the LRC helper.
 - `firmware/application/src/utils/dataframe.h` declares the LRC helper.
 - `firmware/application/src/data_cmd.h` carries the dev command numbers.
+- `firmware/application/src/rfid/reader/hf/hf_sniff.c` takes a capacity for the batch copy and a web lease may poll it.
+- `firmware/application/src/rfid/reader/hf/hf_sniff.h` carries that capacity parameter.
 - `firmware/application/src/services/device_api.c` reports the dev build in the device JSON.
 - `firmware/application/Makefile` adds the `CU_DEV` define and halves the static heap to 4 KB.
 - `dev` adds the `--dev` build/flash switch.

@@ -104,8 +104,11 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
 #endif
         return result(409, 0);
     }
+    bool sniff_call = argument == DATA_CMD_HF14A_SNIFF_LIVE || argument == DATA_CMD_HF15_SNIFF_LIVE;
     if ((web_update_entering() || ble_slave_rf_only()) && !read_only) return result(409, 0);
-    if (!read_only && (usb_cdc_tearoff_running() || hf_sniff_active())) return result(409, 0);
+    /* A sniff job keeps the field while its own start/read/stop calls arrive. */
+    if (!read_only && !sniff_call && (usb_cdc_tearoff_running() || hf_sniff_active()))
+        return result(409, 0);
     switch (operation) {
     case API_DEVICE: case API_SLOT: case API_SETTINGS:
         return web_device_request(operation, argument, body, size, output, capacity);
@@ -223,7 +226,9 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     case DATA_CMD_IOPROX_SCAN:
     case DATA_CMD_PAC_SCAN:
     case DATA_CMD_VIKING_SCAN:
-    case DATA_CMD_JABLOTRON_SCAN: break;
+    case DATA_CMD_JABLOTRON_SCAN:
+    case DATA_CMD_HF14A_SNIFF_LIVE:
+    case DATA_CMD_HF15_SNIFF_LIVE: break;
 #ifdef PROJECT_CU_DEV
     case DATA_CMD_DEV_FAULT:
     case DATA_CMD_DEV_LOG:
@@ -261,7 +266,10 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
         command != DATA_CMD_MF1_CAPTURE_SESSION) mf1_darkside_reset();
     renewed = app_timer_cnt_get();
     uint16_t status, length = 0;
-    if (command == DATA_CMD_MF1_BATCH) {
+    if (sniff_call) {
+        status = hf_sniff_command(command == DATA_CMD_HF15_SNIFF_LIVE,
+            (uint16_t)size, body, output + 2, (uint16_t)(capacity - 2), &length);
+    } else if (command == DATA_CMD_MF1_BATCH) {
         status = classic_batch_request(body, size, output + 2, capacity - 2, &length);
     } else if (command == DATA_CMD_ENTER_BOOTLOADER) {
         /* The reset happens before a response can be framed; the caller only

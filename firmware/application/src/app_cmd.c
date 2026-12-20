@@ -2531,7 +2531,8 @@ static data_frame_tx_t *cmd_processor_hf14a_auth_trace(uint16_t cmd, uint16_t st
 static data_frame_tx_t *cmd_processor_hf_sniff_live(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     uint8_t output[HF_SNIFF_BATCH_BYTES];
     uint16_t size;
-    uint16_t result = hf_sniff_command(cmd == DATA_CMD_HF15_SNIFF_LIVE, length, data, output, &size);
+    uint16_t result = hf_sniff_command(cmd == DATA_CMD_HF15_SNIFF_LIVE, length, data, output,
+        sizeof(output), &size);
     return data_frame_make(cmd, result, size, output);
 }
 

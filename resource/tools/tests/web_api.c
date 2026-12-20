@@ -11,6 +11,7 @@
 #include "ble_api.h"
 #include "dataframe.h"
 #include "classic_job.h"
+#include "hf_sniff.h"
 #include "nfca_commands.h"
 static unsigned web_link_stops;
 bool tag_emulation_web_link_stop(void) { web_link_stops++; return false; }
@@ -74,6 +75,17 @@ static bool serial_sniff;
 static bool release_ok = true;
 bool hf_radio_release(void) { return release_ok; }
 bool hf_sniff_active(void) { return serial_sniff; }
+/* The API path must reach the sniff job and leave its own field alone. */
+static bool sniff_vicinity;
+uint16_t hf_sniff_command(bool vicinity, uint16_t length, const uint8_t *data,
+    uint8_t *output, uint16_t capacity, uint16_t *size) {
+    (void)length; (void)data;
+    if (capacity < 3) return STATUS_PAR_ERR;
+    sniff_vicinity = vicinity;
+    for (uint16_t i = 0; i < 3; i++) output[i] = (uint8_t)(0xA0 + i);
+    *size = 3;
+    return STATUS_SUCCESS;
+}
 bool ble_slave_rf_only(void) { return rf_only_boot; }
 bool usb_cdc_tearoff_running(void) { return serial_tearoff; }
 static int tearoff_starts;
@@ -307,6 +319,17 @@ static void ble_lifecycle(void) {
     assert(ble(BLE_API_COMMAND, lease, 2000) == 200 && ble_length == 11);
     const uint8_t expected[] = {0, STATUS_HF_TAG_OK, 42};
     assert(!memcmp(ble_reply + BLE_API_RESPONSE_HEADER, expected, sizeof(expected)));
+    /* A sniff job stays reachable while its own field is up, and it does not
+     * open the door for anything else. */
+    serial_sniff = true;
+    assert(ble(BLE_API_COMMAND, lease, DATA_CMD_HF14A_SNIFF_LIVE) == 200 &&
+           ble_length == BLE_API_RESPONSE_HEADER + 5);
+    assert(ble_reply[BLE_API_RESPONSE_HEADER] == 0 &&
+           ble_reply[BLE_API_RESPONSE_HEADER + 1] == STATUS_SUCCESS &&
+           ble_reply[BLE_API_RESPONSE_HEADER + 2] == 0xA0 && !sniff_vicinity);
+    assert(ble(BLE_API_COMMAND, lease, DATA_CMD_HF15_SNIFF_LIVE) == 200 && sniff_vicinity);
+    assert(ble(BLE_API_COMMAND, lease, 2000) == 409);
+    serial_sniff = false;
     assert(api_dispatch_request("GET", "/api/slot/0x", NULL, 0, output, sizeof(output)).status == 404);
     assert(api_dispatch_request("GET", "/api/slot/-1", NULL, 0, output, sizeof(output)).status == 404);
     /* USB network teardown must not release a BLE-owned RF lease. */

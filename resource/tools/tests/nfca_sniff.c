@@ -215,7 +215,8 @@ static uint8_t output[HF_SNIFF_BATCH_BYTES];
 static uint16_t size;
 static uint16_t command_for(bool type_v, uint8_t operation) {
     uint8_t request[] = {operation, 6};
-    return hf_sniff_command(type_v, operation == 0 ? 2 : 1, request, output, &size);
+    return hf_sniff_command(type_v, operation == 0 ? 2 : 1, request, output, sizeof(output),
+        &size);
 }
 
 static uint16_t command(uint8_t operation) {

@@ -353,7 +353,7 @@ static void put_le(uint8_t *out, uint64_t value, unsigned bytes) {
 }
 
 uint16_t hf_sniff_command(bool type_v, uint16_t length, const uint8_t *data,
-        uint8_t *output, uint16_t *size) {
+        uint8_t *output, uint16_t capacity, uint16_t *size) {
     *size = 0;
     if (!length || data[0] > 2 || (data[0] == 0 ? (length != 2 || data[1] > 7) : length != 1)) {
         return STATUS_PAR_ERR;
@@ -445,8 +445,10 @@ uint16_t hf_sniff_command(bool type_v, uint16_t length, const uint8_t *data,
      * copying a USB batch. A slot is released only after copying its payload. */
     uint32_t available = written;
     __DMB();
+    if (capacity < HEADER_BYTES) return STATUS_PAR_ERR;
     while (consumed != available && count < 16u) {
         capture_frame_t *record = queued_frame(consumed);
+        if (offset + RECORD_BYTES + record->bytes > capacity) break;
         put_le(output + offset, record->end_us, 8);
         put_le(output + offset + 8, record->bits, 2);
         output[offset + 10] = record->flags;

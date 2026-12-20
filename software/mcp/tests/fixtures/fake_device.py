@@ -117,6 +117,11 @@ class FakeBackend:
                 out[15:17] = self.limit.to_bytes(2, "big")
                 out[19] = self.sim
                 return self._reply(corr, 200, b"\x00\x00" + bytes(out))
+            if argument == 2036 or argument == 2037:
+                if body[:1] == b"\x01":
+                    return self._reply(corr, 200,
+                                       p.STATUS_SUCCESS.to_bytes(2, "big") + b"\x00\x08\x11\x22")
+                return self._reply(corr, 200, p.STATUS_SUCCESS.to_bytes(2, "big"))
             if argument == 2000:
                 if self.sim == 5:
                     return self._reply(corr, 200, b"\x00\x01")

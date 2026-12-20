@@ -13,7 +13,7 @@ bool hf_sniff_active(void);
 void hf_sniff_poll(void);
 void hf_sniff_stop(void);
 uint16_t hf_sniff_command(bool vicinity, uint16_t length, const uint8_t *data,
-    uint8_t *output, uint16_t *size);
+    uint8_t *output, uint16_t capacity, uint16_t *size);
 
 /* Stop live capture and discard its queued frames before reusing shared RAM. */
 uint8_t *hf_sniff_legacy_acquire(void);
