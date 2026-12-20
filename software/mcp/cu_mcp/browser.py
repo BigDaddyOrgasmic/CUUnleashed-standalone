@@ -6,6 +6,7 @@ import asyncio
 import base64
 import glob
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -21,6 +22,8 @@ from .errors import CuError
 # The page has to advertise Web Bluetooth; DeviceAccess then answers the chooser
 # without a human, so a spec can connect to the one attached Ultra.
 FEATURES = "--enable-features=WebBluetooth,WebBluetoothNewPermissionsBackend"
+
+log = logging.getLogger("cu_mcp.browser")
 
 
 class BrowserError(CuError):
@@ -155,14 +158,20 @@ class Browser:
         prompt = params.get("id")
         devices = params.get("devices") or []
         self._prompted.append(prompt)
-        if prompt in self._selected or len(devices) != 1:
+        log.info("chooser prompt %s: %s", prompt,
+                 [(device.get("name"), device.get("id")) for device in devices])
+        if prompt in self._selected:
             return
-        name = devices[0].get("name") or ""
-        if name and "ChameleonUltra" not in name and not name.startswith("CU-"):
+        matches = [device for device in devices
+                   if not device.get("name") or device.get("name", "").startswith("CU-")
+                   or "ChameleonUltra" in device.get("name", "")]
+        if len(matches) != 1:
+            log.info("chooser: %d matching of %d offered, leaving it", len(matches), len(devices))
             return
         self._selected.add(prompt)
+        log.info("chooser: selecting %s", matches[0].get("id"))
         await ws.send(json.dumps({"id": self._ids, "method": "DeviceAccess.selectPrompt",
-                                  "params": {"id": prompt, "deviceId": devices[0]["id"]}}))
+                                  "params": {"id": prompt, "deviceId": matches[0]["id"]}}))
 
     async def page(self) -> str:
         if self._page is None:

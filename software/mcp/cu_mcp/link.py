@@ -101,6 +101,9 @@ class Link:
                 break
             try:
                 data = transport.read(256) if not self._path.startswith("tcp://") else transport.recv(256)
+            except TypeError:
+                # serial closed under us: the fd is already None
+                break
             except (OSError, serial.SerialException):
                 break
             if not data:
