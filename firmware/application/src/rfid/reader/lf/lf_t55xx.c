@@ -132,7 +132,8 @@ static uint8_t encode_image(uint16_t type, uint8_t clock, const uint8_t *data,
     }
 }
 
-static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u};
+/* A password cleaner may leave a blank key behind, so it is tried too. */
+static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u, 0x00000000u};
 
 /* The password command opens a protected tag; a full snapshot confirms it. */
 static bool try_password(uint32_t key, t55xx_demod_t *demod) {

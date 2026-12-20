@@ -250,7 +250,16 @@ int main(void) {
     fresh();
     protect(0x12345678);
     assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_LOGIN_REQUIRED);
-    assert(writes == 3 && !unlocked);
+    assert(writes == 4 && !unlocked);
+
+    /* The blank key is the last factory candidate. */
+    fresh();
+    protect(0x00000000);
+    assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
+    memcpy(request + 16, output + 65, 4);
+    request[1] = 2;
+    assert(lf_t55xx_command(request, 20, output, &length) == STATUS_LF_TAG_OK);
+    assert(memory[7] == 0);
 
     /* A supplied old key opens the tag, and flag 0x01 leaves block 7 blank. */
     fresh();
