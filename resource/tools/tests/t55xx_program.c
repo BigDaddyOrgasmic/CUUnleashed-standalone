@@ -21,6 +21,7 @@ static uint8_t order[10];
 static bool corrupt_write;
 static bool broadcast_only;
 static uint8_t unreadable_mask;
+static bool field_on;
 
 bool t55xx_radio_detect(t55xx_demod_t *demod) {
     reads++;
@@ -43,6 +44,26 @@ bool t55xx_radio_read(uint8_t block,
     }
     *word = broadcast_only ? memory[0] : memory[block];
     return true;
+}
+
+void t55xx_radio_begin(void) {
+    field_on = true;
+}
+void t55xx_radio_end(void) {
+    field_on = false;
+}
+bool t55xx_radio_read_here(uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
+    /* Password mode only survives inside one field-on window. */
+    assert(field_on);
+    return t55xx_radio_read(block, demod, word);
+}
+bool t55xx_radio_detect_here(t55xx_demod_t *demod) {
+    return t55xx_radio_detect(demod);
+}
+
+void t55xx_radio_password_here(uint32_t word) {
+    assert(field_on);
+    t55xx_radio_password(word);
 }
 
 void t55xx_radio_password(uint32_t word) {
@@ -82,6 +103,7 @@ static void reset(void) {
     corrupt_write = false;
     broadcast_only = false;
     unreadable_mask = 0;
+    field_on = false;
 }
 
 /* version 2, operation, flags 0x01, zero reserved, EM410x image, empty

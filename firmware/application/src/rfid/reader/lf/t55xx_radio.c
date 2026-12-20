@@ -81,13 +81,14 @@ static void exchange_timeslot(void) {
     }
 }
 
-static bool read_capture(uint8_t block) {
+/* A command issued while the field is already on: password mode only lives
+ * inside one field-on window, so logins and their reads must not power down. */
+static bool read_capture_here(uint8_t block) {
     transfer.block = block;
     transfer.write = false;
+    transfer.password = false;
     capture_active = false;
     sample_count = 0;
-    start_lf_125khz_radio();
-    bsp_delay_ms(FIELD_SETTLE_MS);
     request_timeslot(40000, exchange_timeslot);
     autotimer *timer = bsp_obtain_timer(0);
     while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
@@ -96,8 +97,50 @@ static bool read_capture(uint8_t block) {
     bsp_return_timer(timer);
     capture_active = false;
     lf_125khz_radio_saadc_disable();
-    stop_lf_125khz_radio();
     return sample_count == CAPTURE_SAMPLES;
+}
+
+static bool read_capture(uint8_t block) {
+    start_lf_125khz_radio();
+    bsp_delay_ms(FIELD_SETTLE_MS);
+    bool captured = read_capture_here(block);
+    stop_lf_125khz_radio();
+    return captured;
+}
+
+void t55xx_radio_begin(void) {
+    start_lf_125khz_radio();
+    bsp_delay_ms(FIELD_SETTLE_MS);
+}
+
+void t55xx_radio_end(void) {
+    stop_lf_125khz_radio();
+}
+
+void t55xx_radio_password_here(uint32_t word) {
+    transfer.block = 7;
+    transfer.word = word;
+    transfer.write = true;
+    transfer.password = true;
+    request_timeslot(40000, exchange_timeslot);
+    bsp_delay_ms(PROGRAM_SETTLE_MS);
+}
+
+bool t55xx_radio_read_here(uint8_t block,
+    const t55xx_demod_t *demod, uint32_t *word) {
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        if (read_capture_here(block) &&
+            t55xx_read_samples(samples, sample_count, demod, word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool t55xx_radio_detect_here(t55xx_demod_t *demod) {
+    samples = rf_lf_workspace();
+    return read_capture_here(0) &&
+        t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed);
 }
 
 void t55xx_radio_password(uint32_t password) {

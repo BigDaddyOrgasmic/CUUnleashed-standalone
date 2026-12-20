@@ -6,3 +6,8 @@ bool t55xx_radio_read(uint8_t block,
     const t55xx_demod_t *demod, uint32_t *word);
 void t55xx_radio_write(uint8_t block, uint32_t word);
 void t55xx_radio_password(uint32_t password);
+void t55xx_radio_begin(void);
+void t55xx_radio_end(void);
+void t55xx_radio_password_here(uint32_t word);
+bool t55xx_radio_read_here(uint8_t block, const t55xx_demod_t *demod, uint32_t *word);
+bool t55xx_radio_detect_here(t55xx_demod_t *demod);

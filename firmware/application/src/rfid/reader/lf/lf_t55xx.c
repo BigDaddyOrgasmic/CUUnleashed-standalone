@@ -16,16 +16,18 @@
 #include "protocols/viking.h"
 #include "tag_base_type.h"
 
-static bool snapshot(uint8_t *output,
-    t55xx_demod_t *demod) {
+/* `locked` reads inside an already-powered field so a preceding password
+ * command survives; the caller brackets it with t55xx_radio_begin/end. */
+static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked) {
+    bool (*read)(uint8_t, const t55xx_demod_t *, uint32_t *) =
+        locked ? t55xx_radio_read_here : t55xx_radio_read;
     memset(output, 0, LF_T55XX_SNAPSHOT_BYTES);
     output[0] = LF_T55XX_VERSION;
-    if (!t55xx_radio_detect(demod)) {
+    if (!(locked ? t55xx_radio_detect_here(demod) : t55xx_radio_detect(demod))) {
         return false;
     }
     uint32_t confirmation;
-    if (!t55xx_radio_read(0, demod, &confirmation) ||
-        confirmation != demod->configuration) {
+    if (!read(0, demod, &confirmation) || confirmation != demod->configuration) {
         return false;
     }
     output[2] = 1;
@@ -34,7 +36,7 @@ static bool snapshot(uint8_t *output,
     /* Block 7 may contain a password. It is never exported or changed here. */
     for (uint8_t block = 1; block < 7; block++) {
         uint32_t word;
-        if (t55xx_radio_read(block, demod, &word)) {
+        if (read(block, demod, &word)) {
             output[2] |= 1u << block;
             num_to_bytes(word, 4, output + 4 + block * 4);
             distinct |= word != demod->configuration;
@@ -48,6 +50,10 @@ static bool snapshot(uint8_t *output,
     }
     output[1] = 1;
     return true;
+}
+
+static bool snapshot(uint8_t *output, t55xx_demod_t *demod) {
+    return snapshot_in(output, demod, false);
 }
 
 static uint32_t fingerprint(const uint8_t *snapshot_data, unsigned count) {
@@ -131,9 +137,12 @@ static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u};
 /* The password command opens a protected tag; a full snapshot confirms it. */
 static bool try_password(uint32_t key, t55xx_demod_t *demod) {
     uint8_t probe[LF_T55XX_SNAPSHOT_BYTES];
-    t55xx_radio_password(key);
     t55xx_demod_t next = *demod;
-    if (!snapshot(probe, &next)) {
+    t55xx_radio_begin();
+    t55xx_radio_password_here(key);
+    bool opened = snapshot_in(probe, &next, true);
+    t55xx_radio_end();
+    if (!opened) {
         return false;
     }
     *demod = next;
@@ -290,18 +299,24 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     if (desired[0] != demod.configuration) {
         t55xx_radio_write(0, desired[0]);
     }
-    if (set_password) {
-        /* The tag answers reads only in password mode from here on; refresh the
-         * login before every verification attempt. */
-        t55xx_radio_password(wanted_password);
-    }
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
     bool complete = false;
     for (unsigned attempt = 0; attempt < 2 && !complete; attempt++) {
-        if (set_password && attempt) {
-            t55xx_radio_password(wanted_password);
+        if (set_password) {
+            /* Password mode lives inside one field window: log in, then read. */
+            t55xx_radio_begin();
+            t55xx_radio_password_here(wanted_password);
+            complete = snapshot_in(verified, &demod, true);
+            t55xx_radio_end();
+            if (!complete) {
+                continue;
+            }
+        } else {
+            complete = snapshot(verified, &demod);
+            if (!complete) {
+                continue;
+            }
         }
-        complete = snapshot(verified, &demod);
         for (unsigned block = 0; block < count && complete; block++) {
             complete = (verified[2] & (1u << block)) &&
                 bytes_to_num(verified + 4 + block * 4, 4) == desired[block];
