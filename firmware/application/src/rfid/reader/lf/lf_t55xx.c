@@ -18,16 +18,17 @@
 
 /* `locked` reads inside an already-powered field so a preceding password
  * command survives; the caller brackets it with t55xx_radio_begin/end. */
-static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked) {
-    bool (*read)(uint8_t, const t55xx_demod_t *, uint32_t *) =
-        locked ? t55xx_radio_read_here : t55xx_radio_read;
+static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked,
+    uint32_t password) {
     memset(output, 0, LF_T55XX_SNAPSHOT_BYTES);
     output[0] = LF_T55XX_VERSION;
-    if (!(locked ? t55xx_radio_detect_here(demod) : t55xx_radio_detect(demod))) {
+    if (!(locked ? t55xx_radio_detect_auth(password, demod) : t55xx_radio_detect(demod))) {
         return false;
     }
     uint32_t confirmation;
-    if (!read(0, demod, &confirmation) || confirmation != demod->configuration) {
+    bool read_0 = locked ? t55xx_radio_read_auth(0, password, demod, &confirmation)
+                         : t55xx_radio_read(0, demod, &confirmation);
+    if (!read_0 || confirmation != demod->configuration) {
         return false;
     }
     output[2] = 1;
@@ -36,7 +37,9 @@ static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked) {
     /* Block 7 may contain a password. It is never exported or changed here. */
     for (uint8_t block = 1; block < 7; block++) {
         uint32_t word;
-        if (read(block, demod, &word)) {
+        bool got = locked ? t55xx_radio_read_auth(block, password, demod, &word)
+                          : t55xx_radio_read(block, demod, &word);
+        if (got) {
             output[2] |= 1u << block;
             num_to_bytes(word, 4, output + 4 + block * 4);
             distinct |= word != demod->configuration;
@@ -53,7 +56,7 @@ static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked) {
 }
 
 static bool snapshot(uint8_t *output, t55xx_demod_t *demod) {
-    return snapshot_in(output, demod, false);
+    return snapshot_in(output, demod, false, 0);
 }
 
 static uint32_t fingerprint(const uint8_t *snapshot_data, unsigned count) {
@@ -140,8 +143,7 @@ static bool try_password(uint32_t key, t55xx_demod_t *demod) {
     uint8_t probe[LF_T55XX_SNAPSHOT_BYTES];
     t55xx_demod_t next = *demod;
     t55xx_radio_begin();
-    t55xx_radio_password_here(key);
-    bool opened = snapshot_in(probe, &next, true);
+    bool opened = snapshot_in(probe, &next, true, key);
     t55xx_radio_end();
     if (!opened) {
         return false;
@@ -306,8 +308,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         if (set_password) {
             /* Password mode lives inside one field window: log in, then read. */
             t55xx_radio_begin();
-            t55xx_radio_password_here(wanted_password);
-            complete = snapshot_in(verified, &demod, true);
+            complete = snapshot_in(verified, &demod, true, wanted_password);
             t55xx_radio_end();
             if (!complete) {
                 continue;

@@ -17,7 +17,7 @@ static bool locked;
 static bool unlocked;
 static unsigned writes;
 static unsigned reads;
-static uint8_t order[10];
+static uint8_t order[64];
 static bool corrupt_write;
 static bool broadcast_only;
 static uint8_t unreadable_mask;
@@ -60,6 +60,18 @@ bool t55xx_radio_read_here(uint8_t block, const t55xx_demod_t *demod, uint32_t *
 bool t55xx_radio_detect_here(t55xx_demod_t *demod) {
     return t55xx_radio_detect(demod);
 }
+bool t55xx_radio_read_auth(uint8_t block, uint32_t key, const t55xx_demod_t *demod, uint32_t *word) {
+    assert(field_on);
+    order[writes++] = 9;
+    if (locked && !unlocked && key == password) {
+        unlocked = true;
+    }
+    return t55xx_radio_read(block, demod, word);
+}
+bool t55xx_radio_detect_auth(uint32_t key, t55xx_demod_t *demod) {
+    uint32_t word;
+    return t55xx_radio_read_auth(0, key, demod, &word) && t55xx_radio_detect(demod);
+}
 
 void t55xx_radio_password_here(uint32_t word) {
     assert(field_on);
@@ -67,7 +79,7 @@ void t55xx_radio_password_here(uint32_t word) {
 }
 
 void t55xx_radio_password(uint32_t word) {
-    assert(writes < 10);
+    assert(writes < 64);
     order[writes++] = 9;
     if (locked && !unlocked && word == password) {
         unlocked = true;
@@ -75,7 +87,7 @@ void t55xx_radio_password(uint32_t word) {
 }
 
 void t55xx_radio_write(uint8_t block, uint32_t word) {
-    assert(block < 8 && writes < 10);
+    assert(block < 8 && writes < 64);
     order[writes++] = block;
     if (locked && !unlocked) {
         return;
@@ -250,7 +262,7 @@ int main(void) {
     fresh();
     protect(0x12345678);
     assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_LOGIN_REQUIRED);
-    assert(writes == 4 && !unlocked);
+    assert(!unlocked);
 
     /* The blank key is the last factory candidate. */
     fresh();

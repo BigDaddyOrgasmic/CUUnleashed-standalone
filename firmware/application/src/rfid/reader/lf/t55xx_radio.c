@@ -134,6 +134,39 @@ void t55xx_radio_password_here(uint32_t word) {
     bsp_delay_ms(PROGRAM_SETTLE_MS);
 }
 
+/* A locked tag needs the password inside the same frame as the read. */
+bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
+    const t55xx_demod_t *demod, uint32_t *word) {
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        transfer.block = block;
+        transfer.word = password;
+        transfer.write = false;
+        transfer.password = true;
+        capture_active = false;
+        sample_count = 0;
+        request_timeslot(40000, exchange_timeslot);
+        autotimer *timer = bsp_obtain_timer(0);
+        while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
+            bsp_wdt_feed();
+        }
+        bsp_return_timer(timer);
+        capture_active = false;
+        lf_125khz_radio_saadc_disable();
+        if (sample_count == CAPTURE_SAMPLES &&
+            t55xx_read_samples(samples, sample_count, demod, word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod) {
+    samples = rf_lf_workspace();
+    uint32_t word;
+    return t55xx_radio_read_auth(0, password, demod, &word) &&
+        t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed);
+}
+
 bool t55xx_radio_read_here(uint8_t block,
     const t55xx_demod_t *demod, uint32_t *word) {
     for (unsigned attempt = 0; attempt < 2; attempt++) {
