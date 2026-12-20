@@ -44,6 +44,8 @@ class FakeBackend:
         if self.dev:
             caps += list(p.DEV.values())
         if cmd == 1000: return Frame(0, b"\x02\x02")
+        if cmd == 1001: self.mode = payload[0]; return Frame(0, b"")
+        if cmd == 1002: return Frame(0, bytes([self.mode]))
         if cmd == 1017: return Frame(0, b"fake-0000")
         if cmd == 1033: return Frame(0, b"\x00")
         if cmd == 1035: return Frame(0, b"".join(c.to_bytes(2, "big") for c in caps))
@@ -115,6 +117,10 @@ class FakeBackend:
                 if self.sim == 5:
                     return self._reply(corr, 200, b"\x00\x01")
                 return self._reply(corr, 200, b"\x00\x00" + b"\x04\xde\xad\xbe\xef\x04\x00\x08\x00")
+            if argument == 3000:
+                if self.sim == 5:
+                    return self._reply(corr, 200, b"\x00\x41")
+                return self._reply(corr, 200, b"\x00\x40" + b"\x00\x64\x01\x02\x03\x04\x05")
             return self._reply(corr, 409)
         if op == p.OPERATION["SLOT"]:
             hf, lf = self.slots[argument]

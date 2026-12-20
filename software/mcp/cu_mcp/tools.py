@@ -5,7 +5,9 @@ import functools
 import glob
 import json
 import time
+import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Literal
 
 import anyio
@@ -40,6 +42,7 @@ class Context:
     browser: Browser | None = None
     serve: Serve | None = None
     base_url: str = ""
+    sniff_cmd: int | None = None
 
 
 async def _run(fn, *args):
@@ -163,6 +166,98 @@ async def _dump(ctx: Context, slot: int, sense: str) -> tuple[int, bytes]:
             raise ToolError("device returned a short slot read")
         blob += chunk
     return revision, bytes(blob)
+
+
+HF = {"a": 2000, "b": 2304, "v": 2300}
+LF = {"em410x": 3000, "hidprox": 3002, "viking": 3004, "ioprox": 3010,
+      "pac": 3014, "jablotron": 3019}
+SUCCESS = {"hf": 0x00, "lf": 0x40}
+NO_TAG = {"hf": 0x01, "lf": 0x41}
+SETTINGS = ("animation", "press_a", "press_b", "long_a", "long_b", "sleep", "long_ms",
+            "pairing")
+SAK_KIND = {0x00: "type2_or_ultralight", 0x08: "mifare_classic_1k", 0x09: "mifare_classic_mini",
+            0x18: "mifare_classic_4k", 0x20: "iso14443_4", 0x28: "smartcard"}
+json_loads = json.loads
+
+
+async def _reader_ready(ctx: Context) -> None:
+    if ctx.device.lease and ctx.device.reader:
+        return
+    try:
+        await _run(ctx.device.open_session, "reader")
+    except ApiError as exc:
+        raise _refused(exc) from exc
+
+
+async def _try_command(ctx: Context, cmd: int, payload: bytes = b"", timeout: float = 5.0):
+    try:
+        return await _command(ctx, cmd, payload, timeout)
+    except ToolError as exc:
+        cause = exc.__cause__
+        if isinstance(cause, ApiError) and cause.status in (404, 409):
+            return None
+        raise
+
+
+def _classify_a(body: bytes) -> dict:
+    length = body[0] if body else 0
+    uid = body[1:1 + length]
+    atqa = body[1 + length:3 + length]
+    sak = body[3 + length] if len(body) > 3 + length else None
+    result = {"family": "a", "status": 0, "uid": uid.hex(), "atqa": atqa.hex(),
+              "data_b64": base64.b64encode(body).decode()}
+    if sak is not None:
+        result["sak"] = sak
+        result["kind"] = SAK_KIND.get(sak, "iso14443a")
+    return result
+
+
+async def _search(ctx: Context, table: dict[str, int], kind: str, family: str,
+                  timeout: float) -> dict:
+    await _reader_ready(ctx)
+    wanted = list(table) if family == "auto" else [family]
+    answered = False
+    for name in wanted:
+        reply = await _try_command(ctx, table[name], timeout=timeout)
+        if reply is None:
+            continue
+        answered = True
+        status, body = reply
+        if status == SUCCESS[kind]:
+            if table[name] == 2000:
+                return {"found": True, **_classify_a(body)}
+            return {"found": True, "family": name, "status": status,
+                    "data_b64": base64.b64encode(body).decode(),
+                    "data_hex": body.hex()}
+        if status != NO_TAG[kind]:
+            raise ToolError(f"{name} scan failed with device status 0x{status:02x}")
+    result = {"found": False, "family": family, "status": None}
+    if not answered:
+        result["note"] = "the firmware did not answer this family"
+    return result
+
+
+def _package_version(archive: Path) -> str:
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            names = [name for name in bundle.namelist() if name.endswith("manifest.json")]
+            if not names:
+                return ""
+            manifest = json.loads(bundle.read(names[0]))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return ""
+    return str(manifest.get("version", "")).removeprefix("v")
+
+
+async def _settle(ctx: Context) -> dict:
+    for _ in range(30):
+        await anyio.sleep(0.5)
+        try:
+            await _run(ctx.device.reopen, None)
+            return await _run(ctx.device.info)
+        except (CuError, ProtocolError, OSError):
+            continue
+    raise ToolError("device did not come back after flashing")
 
 
 def register(server: MCPServer, ctx: Context) -> None:
@@ -418,7 +513,199 @@ def _register_slots(server: MCPServer, ctx: Context) -> None:
 
 
 def _register_rf(server: MCPServer, ctx: Context) -> None:
-    pass
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def reader_mode(
+        mode: Annotated[Literal["reader", "emulator"], Field(description="reader or emulator")],
+    ) -> dict:
+        """Switch device mode; any lease is ended first."""
+        try:
+            await _run(ctx.device.end)
+            await _run(ctx.device.call, 1001, bytes([1 if mode == "reader" else 0]))
+        except DeviceTimeout as exc:
+            raise ToolError("device timed out switching mode") from exc
+        except ApiError as exc:
+            raise _refused(exc) from exc
+        expected = 1 if mode == "reader" else 0
+        reply = await _run(ctx.device.call, 1002)
+        if not reply.body or reply.body[0] != expected:
+            raise ToolError(f"mode did not stick (device reports {reply.body!r})")
+        return {"mode": mode}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def hf_search(
+        family: Annotated[Literal["auto", "a", "b", "v"], Field(description="a, b, v or auto")] = "auto",
+        timeout_s: Annotated[float, Field(gt=0, le=60, description="per-command timeout")] = 8.0,
+    ) -> dict:
+        """Scan for an HF tag; leaves the reader session open."""
+        return await _search(ctx, HF, "hf", family, timeout_s)
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def lf_search(
+        family: Annotated[Literal["auto", *LF], Field(description="a lucid family or auto")] = "auto",
+        timeout_s: Annotated[float, Field(gt=0, le=60, description="per-command timeout")] = 8.0,
+    ) -> dict:
+        """Scan for an LF tag; leaves the reader session open."""
+        return await _search(ctx, LF, "lf", family, timeout_s)
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def tag_detect(
+        timeout_ms: Annotated[int, Field(ge=50, le=30000, description="per-command timeout")] = 2000,
+    ) -> dict:
+        """Sweep both bands and classify what answered."""
+        await _reader_ready(ctx)
+        for cmd in (*HF.values(), *LF.values()):
+            reply = await _try_command(ctx, cmd, timeout=timeout_ms / 1000)
+            if reply is None:
+                continue
+            status, body = reply
+            if status not in (0x00, 0x40):
+                continue
+            if cmd == 2000:
+                return _classify_a(body)
+            family = next((name for name, number in (*HF.items(), *LF.items()) if number == cmd),
+                          str(cmd))
+            return {"family": family, "data_b64": base64.b64encode(body).decode()}
+        return {"family": "none"}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def battery() -> dict:
+        """Battery voltage and percentage."""
+        reply = await _run(ctx.device.call, 1025)
+        body = reply.body
+        return {"mv": int.from_bytes(body[0:2], "big") if len(body) >= 2 else 0,
+                "percent": body[2] if len(body) >= 3 else 0}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def settings_get() -> dict:
+        """Device settings as JSON."""
+        data = await _api(ctx, p.OPERATION["DEVICE"], timeout=5)
+        if isinstance(data, dict) and isinstance(data.get("settings"), dict):
+            return {"settings": data["settings"]}
+        reply = await _run(ctx.device.call, 1034)
+        body = reply.body
+        try:
+            return {"settings": json.loads(body)}
+        except ValueError:
+            pass
+        keys = ("animation", "press_a", "press_b", "long_a", "long_b", "pairing")
+        values = {key: body[1 + index] for index, key in enumerate(keys) if len(body) > 1 + index}
+        if len(body) >= 7 + 6:
+            values["pin"] = body[7:13].decode(errors="replace")
+        return {"settings": values}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def settings_set(
+        json: Annotated[str, Field(description='{"setting": "sleep", "value": 60}')],
+    ) -> dict:
+        """Write one setting; the device confirms the save."""
+        try:
+            request = json_loads(json)
+        except ValueError as exc:
+            raise ToolError(f"settings json: {exc}") from exc
+        if not isinstance(request, dict):
+            raise ToolError("settings json must be an object")
+        setting = request.get("setting")
+        key = request.get("key")
+        if key is None:
+            if setting not in SETTINGS:
+                raise ToolError(f"unknown setting {setting!r}; one of {', '.join(SETTINGS)}")
+            key = SETTINGS.index(setting)
+        if not isinstance(key, int) or not 0 <= key <= 8:
+            raise ToolError("key must be 0-8")
+        value = request.get("value")
+        if key == 8:
+            if not isinstance(value, str) or len(value) != 6 or not value.isdigit():
+                raise ToolError("the pairing pin must be six digits")
+            body = bytes([8, *value.encode()])
+        elif key == 6:
+            if not isinstance(value, int) or not 0 <= value <= 0xFFFF:
+                raise ToolError("long_ms must be a number")
+            body = bytes([6, value >> 8, value & 0xFF])
+        else:
+            if not isinstance(value, int) or not 0 <= value <= 0xFF:
+                raise ToolError("value must be a number")
+            body = bytes([key, value])
+        _outcome(await _api(ctx, p.OPERATION["SETTINGS"], 0, body))
+        return {"saved": True, "key": key, "value": value}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def sniff_start(
+        band: Annotated[Literal["hf", "lf"], Field(description="hf or lf")] = "hf",
+        gain: Annotated[int, Field(ge=0, le=7, description="receiver gain")] = 4,
+        timeout_s: Annotated[float, Field(gt=0, le=60, description="reply timeout")] = 5.0,
+    ) -> dict:
+        """Start a live sniff on one band."""
+        cmd = 2036 if band == "hf" else 2037
+        await _reader_ready(ctx)
+        ctx.sniff_cmd = cmd
+        await _command(ctx, cmd, bytes([0, gain]), timeout_s)
+        return {"sniffing": band, "gain": gain}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def sniff_read(
+        max: Annotated[int, Field(ge=1, le=65536, description="bytes to read")] = 8192,
+    ) -> dict:
+        """Drain one batch of sniffed frames."""
+        if ctx.sniff_cmd is None:
+            raise ToolError("call sniff_start first")
+        status, body = await _command(ctx, ctx.sniff_cmd, b"\x01")
+        frames, at = 0, 0
+        while at + 2 <= len(body):
+            bits = int.from_bytes(body[at:at + 2], "big") & 0x7FFF
+            at += 2 + (bits + 7) // 8
+            frames += 1
+        return {"status": status, "frames": frames, "data_b64": base64.b64encode(body).decode()}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def sniff_stop() -> dict:
+        """Stop the live sniff."""
+        if ctx.sniff_cmd is not None:
+            await _command(ctx, ctx.sniff_cmd, b"\x02")
+            ctx.sniff_cmd = None
+        return {"sniffing": None}
+
+    @server.tool(annotations=DEST, structured_output=True)
+    @guard(ctx.settings, destructive=True)
+    async def flash(
+        zip: Annotated[str, Field(description="app package zip")],
+        confirm: Confirmed = False,
+        timeout_s: Annotated[int, Field(gt=0, le=900, description="flash timeout")] = 300,
+    ) -> dict:
+        """Flash a package with the CLI, then verify the running version."""
+        cli = ctx.settings.cli
+        if not cli.is_file():
+            raise ToolError(f"CLI missing at {cli}; run ./dev build cli once")
+        archive = Path(zip)
+        if not archive.is_absolute():
+            archive = p.ROOT / archive
+        if not archive.is_file():
+            raise ToolError(f"no package at {archive}")
+        expected = _package_version(archive)
+        await _run(ctx.device.end)
+        await _run(ctx.device.backend.close)
+        command = [str(cli), "flash", str(archive), "--yes", "--port", ctx.settings.port]
+        with anyio.fail_after(timeout_s):
+            done = await anyio.run_process(command, check=False)
+        if done.returncode != 0:
+            raise ToolError(f"flash failed ({done.returncode}): "
+                            f"{done.stderr.decode(errors='replace')[-400:]}")
+        info = await _settle(ctx)
+        prefix = f"{info['version']}"
+        if expected and not expected.startswith(prefix):
+            raised = ToolError(f"device reports {prefix}, package is {expected}")
+            raised.args = (f"{raised.args[0]} — flash again or roll back",)
+            raise raised
+        return {"flashed": True, "version": info["version"], "port": ctx.settings.port}
 
 
 def _register_dev(server: MCPServer, ctx: Context) -> None:
