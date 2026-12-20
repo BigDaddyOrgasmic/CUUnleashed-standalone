@@ -1,4 +1,5 @@
 import json
+import threading
 import time
 
 from . import protocol as p
@@ -92,3 +93,24 @@ class Device:
             finally:
                 self.lease = 0
                 self.kind = None
+
+    def idle_expired(self) -> bool:
+        idle = time.monotonic() - self.last_call
+        return bool(self.lease) and idle >= self.settings.idle_disconnect_s
+
+    def start_watchdog(self) -> None:
+        def loop():
+            while True:
+                time.sleep(1)
+                if not self.lease or self.closed:
+                    continue
+                idle = time.monotonic() - self.last_call
+                try:
+                    if idle >= self.settings.idle_disconnect_s:
+                        self.end()
+                        self.backend.close()
+                    elif idle >= 10:
+                        self.keepalive()
+                except Exception:  # noqa: BLE001 — the watchdog must never die
+                    self.lease = 0
+        threading.Thread(target=loop, name="cu-idle", daemon=True).start()

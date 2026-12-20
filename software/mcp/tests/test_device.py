@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from cu_mcp.config import Settings
@@ -29,3 +31,12 @@ def test_command_honours_sim(device):
     device.command(1503, b"\x05")
     status, body = device.command(2000)
     assert status == 1 and body == b""
+
+
+def test_watchdog_closes_an_idle_session():
+    backend = FakeBackend()
+    device = Device(backend, Settings(idle_disconnect_s=0.2))
+    device.open_session("reader")
+    device.start_watchdog()
+    time.sleep(2)
+    assert device.lease == 0 and backend.closed is True
