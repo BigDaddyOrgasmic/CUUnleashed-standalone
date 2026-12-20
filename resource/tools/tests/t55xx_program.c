@@ -220,6 +220,16 @@ int main(void) {
     assert(reads == 0 && writes == 0);
     request[1] = 1;
 
+    /* Every EM bit rate survives into the plan; an unknown one is refused. */
+    uint8_t em410x[17] = {2, 1, 1, 0, 0, 0, 0, 0, 100, 40, 5, 0xDE, 0xAD, 0xBE, 0xEF, 0xFF, 0};
+    assert(lf_t55xx_command(em410x, 17, output, &length) == STATUS_LF_TAG_OK);
+    assert(((bytes_to_num(output + 37, 4) >> 18) & 7) == 3);
+    em410x[9] = 0;
+    assert(lf_t55xx_command(em410x, 17, output, &length) == STATUS_LF_TAG_OK);
+    assert(((bytes_to_num(output + 37, 4) >> 18) & 7) == 5);
+    em410x[9] = 7;
+    assert(lf_t55xx_command(em410x, 17, output, &length) == STATUS_PAR_ERR);
+
     /* Prepare plans without touching the tag. */
     assert(lf_t55xx_command(request, 16, output, &length) == STATUS_LF_TAG_OK);
     assert(length == LF_T55XX_PLAN_BYTES && writes == 0);

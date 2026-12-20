@@ -78,23 +78,33 @@ static uint32_t fingerprint(const uint8_t *snapshot_data, unsigned count) {
     return hash;
 }
 
+/* Bit rate -> config field (bits 18..20); 0 asks for the RF/64 default. */
+static uint8_t clock_index(uint8_t clock) {
+    static const uint8_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    if (clock == 0) {
+        return 5;
+    }
+    for (unsigned i = 0; i < sizeof(clocks); i++) {
+        if (clocks[i] == clock) {
+            return (uint8_t)i;
+        }
+    }
+    return UINT8_MAX;
+}
+
 static uint8_t encode_image(uint16_t type, uint8_t clock, const uint8_t *data,
     unsigned length, uint32_t *blocks) {
     switch (type) {
-        case TAG_TYPE_EM410X:
-            if (length != 5 || (clock != 0 && clock != 16 && clock != 32 && clock != 64)) {
+        case TAG_TYPE_EM410X: {
+            uint8_t index = clock_index(clock);
+            if (length != 5 || index == UINT8_MAX) {
                 return 0;
             }
             em410x_t55xx_writer((uint8_t *)data, blocks);
             blocks[0] &= ~(7u << 18);
-            if (clock == 16) {
-                blocks[0] |= T5577_BITRATE_RF_16;
-            } else if (clock == 32) {
-                blocks[0] |= T5577_BITRATE_RF_32;
-            } else {
-                blocks[0] |= T5577_BITRATE_RF_64;
-            }
+            blocks[0] |= (uint32_t)index << 18;
             return 3;
+        }
         case TAG_TYPE_EM410X_ELECTRA:
             return length == 13 ? em410x_electra_t55xx_writer((uint8_t *)data, blocks) : 0;
         case TAG_TYPE_VIKING:
