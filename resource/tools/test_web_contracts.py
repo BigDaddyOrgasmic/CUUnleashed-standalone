@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from native_test import function
-from build_web import RESOURCE_ORIGIN_MAX_BYTES, resource_origin, source_version
+from build_web import CATALOGUE_ORIGIN, RESOURCE_ORIGIN_MAX_BYTES, resource_connect, resource_origin, source_version
 
 ROOT=Path(__file__).resolve().parents[2]
 NET=ROOT/'firmware/application/src/net'

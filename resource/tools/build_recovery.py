@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from build_web import CATALOGUE_ORIGIN, resource_origin, update_config
+from build_web import resource_connect, resource_origin, update_config
 from web_update import ROOT
 
 
@@ -26,7 +26,7 @@ def prepare(base, destination):
     origin = resource_origin(base)
     destination.mkdir(parents=True, exist_ok=True)
     lines = ['#pragma once', '#include <stdint.h>', '#include <string.h>',
-             '#define WEB_RESOURCE_CONNECT ' + json.dumps("'self " + CATALOGUE_ORIGIN + "'" + (' ' + origin if origin else '')),
+             '#define WEB_RESOURCE_CONNECT ' + json.dumps(resource_connect(origin)),
              'typedef struct { const char *path, *type; const uint8_t *bytes; size_t size; } web_asset_t;']
     rows = []
     types = {'.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain; charset=utf-8'}

@@ -51,6 +51,11 @@ def resource_origin(base):
     return origin
 
 
+def resource_connect(origin):
+    """CSP connect-src: self, the catalogue origin, then the asset origin."""
+    return "'self' " + CATALOGUE_ORIGIN + (' ' + origin if origin else '')
+
+
 def source_version(directory):
     revision = subprocess.run(['git', '-C', str(directory), 'rev-parse', '--verify', 'HEAD'],
                               capture_output=True, text=True)
@@ -268,7 +273,7 @@ def main():
     prepare_recovery(config['baseUrl'], ROOT / '.cache/web/recovery')
     types = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.mjs': 'text/javascript', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8'}
     header = ['#pragma once', '#include <stdint.h>', '#include <string.h>',
-              '#define WEB_RESOURCE_CONNECT ' + json.dumps("'self " + CATALOGUE_ORIGIN + "'" + (' ' + origin if origin else '')),
+              '#define WEB_RESOURCE_CONNECT ' + json.dumps(resource_connect(origin)),
               'typedef struct { const char *path, *type; const uint8_t *bytes; size_t size; } web_asset_t;']
     rows, sizes = [], {}
     for i, raw_path in enumerate(sorted(site.iterdir())):
