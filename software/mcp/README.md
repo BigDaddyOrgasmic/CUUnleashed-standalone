@@ -58,6 +58,9 @@ Dev tools (`dev_*`) only exist on a build made with `PROJECT_CU_DEV`:
 Check `device_status.dev` before using them. The release build ignores commands
 1500-1510 and the whole group compiles out, so a released device is unaffected.
 
+If `./dev flash` fails after the device has entered DFU it stays in the bootloader
+(`by-id` shows `fw_v256`): just run the same command again, it flashes from DFU.
+
 Set `dev_sim("off")`, `dev_fault(0, 0, 0)` and `dev_ble_limit(0)` before a
 real-card pass. The simulated families answer the reader commands from a canned
 fixture and would mask a missing tag.
