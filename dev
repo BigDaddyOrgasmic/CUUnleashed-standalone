@@ -75,6 +75,8 @@ Run ./dev COMMAND --help for options.''',
         if name in {'build', 'flash'}:
             command.add_argument('--clean', action='store_true',
                                  help='Remove firmware objects before building')
+            command.add_argument('--dev', action='store_true',
+                                 help='Include dev-only commands (PROJECT_CU_DEV)')
         if name == 'build':
             command.formatter_class = argparse.RawDescriptionHelpFormatter
             command.epilog = '''Examples:
@@ -98,6 +100,8 @@ CLI prerequisites: Python, Git, Rust and a native linker.'''
             command.add_argument('--device', default='http://192.168.16.1', help='USB device origin')
 
     args = parser.parse_args(argv)
+    if getattr(args, 'dev', False):
+        os.environ['CU_DEV'] = '1'
     if args.command is None:
         parser.print_help()
         return

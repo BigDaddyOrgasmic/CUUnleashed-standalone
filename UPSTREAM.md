@@ -49,7 +49,7 @@ When merging a newer upstream tag, re-apply each row instead of taking upstream'
 - `firmware/application/src/utils/dataframe.h` declares the LRC helper.
 - `firmware/application/src/data_cmd.h` carries the dev command numbers.
 - `firmware/application/src/services/device_api.c` reports the dev build in the device JSON.
-- `firmware/application/Makefile` adds the `CU_DEV` define.
+- `firmware/application/Makefile` adds the `CU_DEV` define and halves the static heap to 4 KB.
 - `dev` adds the `--dev` build/flash switch.
 - `resource/tools/native_test.py` takes include paths.
 - `resource/tools/tests/web_api.c` defines `PROJECT_CU_DEV` and stubs the dev hooks.
