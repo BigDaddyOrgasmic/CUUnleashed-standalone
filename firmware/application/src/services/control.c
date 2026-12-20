@@ -237,6 +237,19 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     default: return result(404, 0);
     }
 #ifdef PROJECT_CU_DEV
+    /* Dev commands answer through their own dispatcher, then their frame is
+     * copied back as status plus body like every other API command. */
+    if (command >= DATA_CMD_DEV_FAULT && command <= DATA_CMD_DEV_MCP) {
+        data_frame_tx_t *reply = dev_cmd_handle(command, STATUS_SUCCESS, size, (uint8_t *)body);
+        if (reply == NULL) return result(404, 0);
+        uint16_t dev_status = (uint16_t)(reply->buffer[4] << 8 | reply->buffer[5]);
+        size_t dev_length = (size_t)(reply->buffer[6] << 8 | reply->buffer[7]);
+        if (dev_length > capacity - 2) dev_length = capacity - 2;
+        memcpy(output + 2, reply->buffer + 9, dev_length);
+        output[0] = dev_status >> 8; output[1] = dev_status;
+        renewed = app_timer_cnt_get();
+        return result(200, dev_length + 2);
+    }
     uint16_t sim_status, sim_length = 0;
     if (dev_cmd_sim(command, &sim_status, output + 2, capacity - 2, &sim_length)) {
         output[0] = sim_status >> 8; output[1] = sim_status;

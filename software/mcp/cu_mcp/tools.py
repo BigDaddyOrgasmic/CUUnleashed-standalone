@@ -788,7 +788,7 @@ def _register_dev(server: MCPServer, ctx: Context) -> None:
         body = bytes([delay_ms, status, drop]) + target.to_bytes(2, "big") + \
             expire_ms.to_bytes(2, "big") + b"\x00"
         try:
-            await _command(ctx, p.DEV["FAULT"], body)
+            await _command(ctx, p.DEV["FAULT"], body, timeout=1 if drop > 1 else 15)
         except ToolError as exc:
             if "timed out" not in str(exc):
                 raise
