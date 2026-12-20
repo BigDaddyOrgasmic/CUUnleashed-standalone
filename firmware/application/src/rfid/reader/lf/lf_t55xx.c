@@ -209,7 +209,7 @@ static bool unlock(const uint8_t *keys, unsigned count, t55xx_demod_t *demod,
 uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     uint8_t *output, uint16_t *length) {
     *length = 0;
-    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 5 ||
+    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 6 ||
         (request[2] & ~(LF_T55XX_FLAG_NO_PASSWORD | LF_T55XX_FLAG_SET_PASSWORD)) ||
         bytes_to_num(request + 3, 4) != 0) {
         return STATUS_PAR_ERR;
@@ -247,6 +247,12 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
         *length = 8;
         return STATUS_LF_TAG_OK;
+    }
+    if (operation == 6) {
+        /* Bench: one capture as min/max plus a decimated raw slice starting at
+         * the optional sample offset. */
+        uint32_t start = size > 7 ? bytes_to_num(request + 7, 2) : 0;
+        return t55xx_radio_dump(output, length, start, 8) ? STATUS_LF_TAG_OK : STATUS_CMD_ERR;
     }
     if (operation == 0 || operation == 3) {
         if (size != 7) {
@@ -287,6 +293,12 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         if (count < 2 || count > 7) {
             return STATUS_PAR_ERR;
         }
+    }
+    if (operation == 6) {
+        /* Bench: one capture as min/max plus a decimated raw slice starting at
+         * the optional sample offset. */
+        uint32_t start = size > 7 ? bytes_to_num(request + 7, 2) : 0;
+        return t55xx_radio_dump(output, length, start, 8) ? STATUS_LF_TAG_OK : STATUS_CMD_ERR;
     }
     t55xx_demod_t demod;
     bool detected = snapshot(output, &demod);

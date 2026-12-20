@@ -41,6 +41,8 @@ static struct {
     uint32_t data;
 } transfer;
 
+static uint32_t sdebug[8];
+
 static void capture(nrf_saadc_value_t *values, size_t count) {
     for (size_t i = 0; capture_active && i < count && sample_count < CAPTURE_SAMPLES; i++) {
         int value = values[i];
@@ -126,7 +128,13 @@ static bool read_capture_here(uint8_t block) {
     bsp_return_timer(timer);
     capture_active = false;
     lf_125khz_radio_saadc_disable();
-    return sample_count == CAPTURE_SAMPLES;
+    sdebug[4] = sample_count;
+    if (sample_count != CAPTURE_SAMPLES) {
+        sdebug[1]++;
+        return false;
+    }
+    sdebug[0]++;
+    return true;
 }
 
 static bool read_capture(uint8_t block) {
@@ -168,8 +176,6 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
     request_timeslot(40000, exchange_timeslot);
     bsp_delay_ms(PROGRAM_SETTLE_MS);
 }
-
-static uint32_t sdebug[8];
 
 void t55xx_radio_debug(uint32_t *out) {
     memcpy(out, sdebug, sizeof(sdebug));
@@ -319,6 +325,45 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
     t55xx_radio_begin();
     t55xx_radio_write_here(block, word);
     t55xx_radio_end();
+}
+
+/* Bench aid: one capture, handed back as min/max plus the thresholded envelope
+ * packed one bit per sample. The HTTP reply buffer is only 512 bytes, so the
+ * slice stays at 36 bytes: at the given stride that is about one byte per bit
+ * at RF/64. */
+bool t55xx_radio_dump(uint8_t *out, uint16_t *length, size_t start, size_t stride) {
+    samples = rf_lf_workspace();
+    *length = 0;
+    if (!out || !stride || !read_capture(0)) {
+        return false;
+    }
+    unsigned minimum = UINT16_MAX;
+    unsigned maximum = 0;
+    for (size_t i = 0; i < sample_count; i++) {
+        if (samples[i] < minimum) minimum = samples[i];
+        if (samples[i] > maximum) maximum = samples[i];
+    }
+    size_t at = 0;
+    out[at++] = minimum >> 8;
+    out[at++] = minimum;
+    out[at++] = maximum >> 8;
+    out[at++] = maximum;
+    unsigned midpoint = (minimum + maximum) / 2;
+    uint8_t accumulator = 0;
+    unsigned bit = 0;
+    for (size_t i = start; i < sample_count && at < 40; i += stride) {
+        accumulator = (uint8_t)((accumulator << 1) | (samples[i] > midpoint));
+        if (++bit == 8) {
+            out[at++] = accumulator;
+            accumulator = 0;
+            bit = 0;
+        }
+    }
+    if (bit) {
+        out[at++] = (uint8_t)(accumulator << (8 - bit));
+    }
+    *length = at;
+    return true;
 }
 
 /* An uninitialised tag broadcasts no configuration (block 0 is not part of the

@@ -81,6 +81,14 @@ bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation
     return word != 0 && word != UINT32_MAX;
 }
 
+bool t55xx_radio_dump(uint8_t *out, uint16_t *length, size_t start, size_t stride) {
+    (void)out;
+    (void)start;
+    (void)stride;
+    *length = 0;
+    return false;
+}
+
 bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
     (void)page;
     (void)demod;

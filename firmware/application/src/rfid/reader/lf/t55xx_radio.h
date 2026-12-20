@@ -22,3 +22,5 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word);
 /* Counters for the bench: captured, short, detected, decoded, last sample
  * count, auth attempts, detect attempts, detect hits. */
 void t55xx_radio_debug(uint32_t *out);
+/* Bench aid: one capture as min/max plus a decimated raw slice. */
+bool t55xx_radio_dump(uint8_t *out, uint16_t *length, size_t start, size_t stride);
