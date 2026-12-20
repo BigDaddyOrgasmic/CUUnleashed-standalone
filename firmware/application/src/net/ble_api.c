@@ -4,17 +4,19 @@
 #include "dataframe.h"
 #include "data_cmd.h"
 #include "app_status.h"
+#include "app_cmd.h"
 #include "ble_main.h"
 #include <string.h>
 
 static uint32_t streamed_job;
+static api_source_t streamed_source;
 
 static uint32_t read32(const uint8_t *bytes) {
     return (uint32_t)bytes[0] << 24 | (uint32_t)bytes[1] << 16 |
         (uint32_t)bytes[2] << 8 | bytes[3];
 }
 
-uint16_t ble_api_request(const uint8_t *request, size_t size,
+uint16_t ble_api_request(api_source_t source, const uint8_t *request, size_t size,
     uint8_t *output, size_t capacity, uint16_t *length) {
     *length = 0;
     if (!request || size < BLE_API_REQUEST_HEADER ||
@@ -93,9 +95,11 @@ uint16_t ble_api_request(const uint8_t *request, size_t size,
     if ((action <= API_UNKNOWN_READ || action == API_READER_SESSION ||
         action == API_SLOT_SESSION || action == API_SETTINGS) && lease) goto done;
     if (action <= API_UNKNOWN_READ && body_size) goto done;
-    response = api_execute(API_SOURCE_BLE, action, lease, argument, body, body_size, payload, available);
-    if (action == API_CLASSIC_JOB_START && response.status == 200 && response.size == 4)
+    response = api_execute(source, action, lease, argument, body, body_size, payload, available);
+    if (action == API_CLASSIC_JOB_START && response.status == 200 && response.size == 4) {
         streamed_job = read32(payload);
+        streamed_source = source;
+    }
 done:
     if (response.size > available) return STATUS_PAR_ERR;
     output[0] = BLE_API_VERSION;
@@ -113,7 +117,13 @@ void ble_api_poll(void) {
     size_t size = classic_job_read(streamed_job, event, sizeof(event));
     if (!size) return;
     data_frame_tx_t *frame = data_frame_make(DATA_CMD_WEB_EVENT, STATUS_SUCCESS, size, event);
-    bool sent = frame && ble_stream_response(frame->buffer, frame->length);
+    bool sent = false;
+    if (frame && streamed_source == API_SOURCE_USB) {
+        app_cmd_emit(frame);
+        sent = true;
+    } else if (frame) {
+        sent = ble_stream_response(frame->buffer, frame->length);
+    }
     if (!sent) classic_job_reset();
     if (!sent || (event[7] & 1)) streamed_job = 0;
 }

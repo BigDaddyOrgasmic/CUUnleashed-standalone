@@ -3527,6 +3527,8 @@ static void auto_response_data(data_frame_tx_t *resp) {
     }
 }
 
+void app_cmd_emit(data_frame_tx_t *frame) { auto_response_data(frame); }
+
 
 /**@brief Function to process data frame(cmd)
  */

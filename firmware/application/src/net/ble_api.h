@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "services/control.h"
+
 /* Version 1 request: version u8, correlation BE32, operation u8, lease BE32,
  * argument BE16, body. Reply: version u8, correlation BE32, service status
  * BE16, encoding u8 (0 binary, 1 JSON), body. All inside command 1090. */
@@ -42,7 +44,7 @@ enum {
     BLE_API_CLASSIC_JOB_READ = 27,
 };
 
-uint16_t ble_api_request(const uint8_t *request, size_t size,
+uint16_t ble_api_request(api_source_t source, const uint8_t *request, size_t size,
     uint8_t *output, size_t capacity, uint16_t *length);
 
 void ble_api_poll(void);
