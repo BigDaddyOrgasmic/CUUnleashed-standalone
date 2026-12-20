@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SOF = 0x11
 MAX_BODY = 4096
 STATUS_SUCCESS = 0x68
+STATUS_PAR_ERR = 0x60
 STATUS_NO_TAG_HF = 0x01
 STATUS_NO_TAG_LF = 0x41
 
