@@ -12,19 +12,19 @@
 #include "rf_workspace.h"
 
 #define CAPTURE_SAMPLES RF_LF_CAPTURE_SAMPLES
-#define CAPTURE_TIMEOUT_MS 130
+#define CAPTURE_TIMEOUT_MS 250
 #define FIELD_SETTLE_MS 75
 #define PROGRAM_SETTLE_MS 12
-/* Frame timing is expressed in field clocks (Tc); one Tc is 8 us at RF/64 and
- * scales with the tag's own rate, which is what the ATA5577C specifies. */
+/* Frame timing is expressed in field clocks (Tc) but always runs at the field
+ * period: the chip times the pulses against the carrier, so the same absolute
+ * frame is valid at every bit rate. The rate only selects the uplink decode. */
+#define TC_US 8
 /* Taken from PM3's fixed-bit-length timings (29..31 / 17..20 / 15..18 / 47..50
  * field clocks); the chip times the gaps, so these matter more than the period. */
-#define START_GAP_TC 30
-#define WRITE_GAP_TC 17
-#define ZERO_TC 15
-#define ONE_TC 47
-
-static uint8_t frame_clock = 64;
+#define START_GAP_US (30 * TC_US)
+#define WRITE_GAP_US (17 * TC_US)
+#define ZERO_US (15 * TC_US)
+#define ONE_US (47 * TC_US)
 
 static uint16_t *samples;
 static volatile size_t sample_count;
@@ -62,17 +62,9 @@ static void gap(unsigned microseconds) {
     start_lf_125khz_radio();
 }
 
-/* Some parts take the frame timings unscaled, so the sweep tries both shapes. */
-static bool fixed_timing;
-
-static unsigned tc_us(void) {
-    /* Tc = 512 us / rate, exactly 8 us at RF/64. */
-    return fixed_timing ? 8u : 512u / (frame_clock ? frame_clock : 64u);
-}
-
 static void send_bit(bool bit) {
-    bsp_delay_us((bit ? ONE_TC : ZERO_TC) * tc_us());
-    gap(WRITE_GAP_TC * tc_us());
+    bsp_delay_us(bit ? ONE_US : ZERO_US);
+    gap(WRITE_GAP_US);
 }
 
 static void send_bits(uint32_t value, unsigned bits) {
@@ -82,7 +74,7 @@ static void send_bits(uint32_t value, unsigned bits) {
 }
 
 static void exchange_timeslot(void) {
-    gap(START_GAP_TC * tc_us());
+    gap(START_GAP_US);
     send_bits(transfer.page ? T5577_OPCODE_PAGE1 : T5577_OPCODE_PAGE0, 2);
     if (transfer.password) {
         /* A password command carries the 32-bit password straight after the
@@ -178,41 +170,6 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
 }
 
 static uint32_t sdebug[8];
-
-/* An uninitialised tag broadcasts no configuration (block 0 is not part of the
- * regular-read stream), so it can only be found by asking for block 0 at each
- * candidate rate until the answer decodes. */
-bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
-    static const uint8_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    static const uint8_t order[] = {5, 2, 3, 4, 6, 7, 1, 0};
-    sdebug[6]++;
-    for (unsigned i = 0; i < sizeof(order); i++) {
-        frame_clock = clocks[order[i]];
-        for (unsigned shape = 0; shape < 2; shape++) {
-            fixed_timing = shape != 0;
-            if (!read_capture(0)) {
-                continue;
-            }
-            t55xx_demod_t found;
-            if (t55xx_detect_samples_rate(samples, sample_count, &found, bsp_wdt_feed,
-                    order[i]) && ((found.configuration >> 18) & 7) == order[i]) {
-                sdebug[7]++;
-                *demod = found;
-                return true;
-            }
-        }
-    }
-    fixed_timing = false;
-    return false;
-}
-
-/* The downlink must run at the tag's rate or nothing decodes. */
-void t55xx_radio_set_clock(uint8_t clock) {
-    fixed_timing = false;
-    /* Same order as the decoder's clocks[]: the field is a plain index. */
-    static const uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    frame_clock = rates[clock & 7];
-}
 
 void t55xx_radio_debug(uint32_t *out) {
     memcpy(out, sdebug, sizeof(sdebug));
@@ -364,8 +321,19 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
     t55xx_radio_end();
 }
 
+/* An uninitialised tag broadcasts no configuration (block 0 is not part of the
+ * regular-read stream), so it can only be found by asking for block 0 and
+ * decoding the answer. The frame does not depend on the tag's rate, so one
+ * capture carries every candidate rate; a second attempt covers a marginal
+ * first alignment. */
 bool t55xx_radio_detect(t55xx_demod_t *demod) {
     samples = rf_lf_workspace();
-    return read_capture(0) &&
-        t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed);
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        sdebug[6]++;
+        if (read_capture(0) && t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed)) {
+            sdebug[7]++;
+            return true;
+        }
+    }
+    return false;
 }

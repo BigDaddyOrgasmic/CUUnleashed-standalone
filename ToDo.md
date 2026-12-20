@@ -184,7 +184,7 @@ and its file evidence.
 ### F14 · T55xx bit-rate handling
 
 - [x] G16 F14 · Decode at the tag's own rate only. Test first: `resource/tools/test_lf_protocols.py`. Files: the decoder pair. Done when `python3 -m unittest test_lf_protocols.T55xxDecoder` passes. Commit: `fix(firmware): decode a T55xx at its own rate only`.
-- [ ] G17 F14 · Send the frame at absolute field timing. Test first: `resource/tools/tests/t55xx_radio_frame.c`. Files: `t55xx_radio.c/h`, `lf_t55xx.c`. Done when the frame test asserts the raw delays and the detect retry. Commit: `fix(firmware): send the T55xx frame at absolute field timing`.
+- [x] G17 F14 · Send the frame at absolute field timing. Test first: `resource/tools/tests/t55xx_radio_frame.c`. Files: `t55xx_radio.c/h`, `lf_t55xx.c`. Done when the frame test asserts the raw delays and the detect retry. Commit: `fix(firmware): send the T55xx frame at absolute field timing`.
 - [ ] G18 F14 · Keep every EM bit rate in the plan. Test first: `resource/tools/tests/t55xx_program.c`. Files: `lf_t55xx.c`. Done when the EM clock scenarios pass. Commit: `feat(firmware): keep every EM bit rate in the plan`.
 - [ ] G19 F14 · Web keeps the reported rate. Test first: `software/web/tests/workspace.test.mjs`, `lf-program.test.mjs`. Files: `workspace.mjs`, `lf-reader.mjs`. Done when both files pass and `npm run check` is clean. Commit: `feat(web): keep the T55xx radio rate a scan reports`.
 - [ ] G20 F14 · Bench the rate matrix on a blank RF/32 tag.

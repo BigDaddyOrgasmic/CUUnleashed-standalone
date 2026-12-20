@@ -13,13 +13,16 @@
 #include "timeslot.h"
 
 /* The physical frame is only visible through the delays the radio sleeps
- * between gaps: 432 us is a one, 192 us a zero, and a 240 us start gap opens
- * a new timeslot. Recording them reconstructs the exact bit stream. */
+ * between gaps: 376 us is a one, 120 us a zero, and a 240 us start gap opens
+ * a new timeslot. The chip times the pulses against the carrier, so these are
+ * absolute: a frame must not change with the tag's bit rate. */
 #define START_GAP_US 240
-#define ZERO_CYCLES_US 192
-#define START_GAP_TC 30
-#define ZERO_TC 15
-#define ONE_TC 47
+#define WRITE_GAP_US 136
+#define ZERO_US 120
+#define ONE_US 376
+
+static uint32_t delays[512];
+static unsigned delay_count;
 
 #define CAPTURE_SAMPLES RF_LF_CAPTURE_SAMPLES
 
@@ -29,6 +32,7 @@ static unsigned frames;
 static bool in_frame;
 
 static unsigned capture_arms;
+static bool detect_succeeds = true;
 static uint32_t reply_word = 0x00148050;
 
 static uint16_t workspace[CAPTURE_SAMPLES];
@@ -36,18 +40,18 @@ nrfx_pwm_t m_pwm;
 static nrf_saadc_value_t adc_values[64];
 static volatile uint32_t timer_time;
 
-static uint8_t clock_rate = 64;
-
 void bsp_delay_us(uint32_t us) {
-    uint32_t tc = 512u / clock_rate;
-    if (us == START_GAP_TC * tc) {
+    if (delay_count < sizeof(delays) / sizeof(*delays)) {
+        delays[delay_count++] = us;
+    }
+    if (us == START_GAP_US) {
         in_frame = true;
         frame_bits = 0;
         frames++;
-    } else if (us == ONE_TC * tc) {
+    } else if (us == ONE_US) {
         assert(in_frame && frame_bits < sizeof(frame));
         frame[frame_bits++] = 1;
-    } else if (us == ZERO_TC * tc) {
+    } else if (us == ZERO_US) {
         assert(in_frame && frame_bits < sizeof(frame));
         frame[frame_bits++] = 0;
     }
@@ -106,14 +110,6 @@ void lf_125khz_radio_saadc_enable(lf_adc_callback_t cb) {
 
 void lf_125khz_radio_saadc_disable(void) {}
 
-/* The real timing function lives in t55xx_radio.c; keep the expected rate in
- * step with it so the recorded bits are classified at the right scale. */
-static void use_clock(uint8_t index) {
-    static const uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
-    clock_rate = rates[index & 7];
-    t55xx_radio_set_clock(index);
-}
-
 void request_timeslot(uint32_t time_us, timeslot_callback_t callback) {
     (void)time_us;
     callback();
@@ -129,17 +125,11 @@ bool t55xx_read_samples(const uint16_t *samples, size_t count,
     return true;
 }
 
-bool t55xx_detect_samples_rate(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
-    void (*keepalive)(void), uint8_t rate) {
-    (void)rate;
-    return t55xx_detect_samples(samples, count, demod, keepalive);
-}
-
 bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
     void (*keepalive)(void)) {
     (void)samples;
     (void)keepalive;
-    if (count != CAPTURE_SAMPLES) {
+    if (!detect_succeeds || count != CAPTURE_SAMPLES) {
         return false;
     }
     demod->configuration = reply_word;
@@ -244,11 +234,32 @@ int main(void) {
     assert(capture_arms == 3);
     expect_last_auth_write(0x12345678u, 0xA5A5A5A5u, 7);
 
-    /* At RF/32 every frame stretch must double, or the tag decodes nothing. */
-    use_clock(2);
-    t55xx_radio_write(1, 0xA5A5A5A5u);
-    expect_last_frame(0xA5A5A5A5u, true, 1, false);
-    use_clock(1);
+    /* The frame is absolute: 240 us start gap, 376 us one, 120 us zero and a
+     * 136 us gap, whatever the tag's rate. Doubling all four breaks RF/32. */
+    delay_count = 0;
+    t55xx_radio_write(0, 0x80000000u);
+    assert(delay_count == 77);
+    assert(delays[0] == START_GAP_US);
+    assert(delays[1] == ONE_US && delays[2] == WRITE_GAP_US);
+    assert(delays[3] == ZERO_US && delays[4] == WRITE_GAP_US);
+    assert(delays[5] == ZERO_US && delays[6] == WRITE_GAP_US);
+    assert(delays[7] == ONE_US && delays[8] == WRITE_GAP_US);
+
+    /* A failed decode is retried once and both the capture and the counters
+     * see it; the asked block is 0, so a blank tag has something to answer. */
+    uint32_t counters[8];
+    detect_succeeds = false;
+    unsigned arms = capture_arms;
+    assert(!t55xx_radio_detect(&demod));
+    assert(capture_arms == arms + 2);
+    expect_last_frame(0, false, 0, false);
+    t55xx_radio_debug(counters);
+    assert(counters[6] == 2 && counters[7] == 0);
+    detect_succeeds = true;
+    assert(t55xx_radio_detect(&demod));
+    assert(capture_arms == arms + 3);
+    t55xx_radio_debug(counters);
+    assert(counters[6] == 3 && counters[7] == 1);
 
     return 0;
 }

@@ -17,11 +17,8 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t password, const t55xx_demod_t
 bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod);
 bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod,
     uint32_t *word);
-/* Frame timing follows the tag's bit rate (config bits 16..18). */
-void t55xx_radio_set_clock(uint8_t clock);
-bool t55xx_radio_detect_sweep(t55xx_demod_t *demod);
 /* Login and write in one frame; the key travels with the data. */
 void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word);
-/* Counters for the authenticated path: captured, short, detected, decoded,
- * last sample count, attempts. */
+/* Counters for the bench: captured, short, detected, decoded, last sample
+ * count, auth attempts, detect attempts, detect hits. */
 void t55xx_radio_debug(uint32_t *out);
