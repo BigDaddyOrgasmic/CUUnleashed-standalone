@@ -938,7 +938,10 @@ def _register_web(server: MCPServer, ctx: Context) -> None:
             raise ToolError("call web_open first")
         target = ctx.settings.cache / "shots" / f"{int(time.time())}.png" if path is None else \
             ctx.settings.cache / path
-        await ctx.browser.screenshot(target)
+        try:
+            await ctx.browser.screenshot(target)
+        except BrowserError as exc:
+            raise ToolError(str(exc)) from exc
         return {"path": str(target)}
 
     @server.tool(annotations=ACT, structured_output=True)

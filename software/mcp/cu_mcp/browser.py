@@ -76,8 +76,20 @@ class Browser:
     async def start(self) -> Browser:
         if self._process is not None:
             return self
+        for attempt in range(2):
+            try:
+                return await self._launch()
+            except BrowserError:
+                if attempt:
+                    raise
+                await self.stop()
+        raise BrowserError("unreachable")
+
+    async def _launch(self) -> Browser:
         chrome = find_chrome(self.settings)
         self.profile.mkdir(parents=True, exist_ok=True)
+        for stale in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
+            (self.profile / stale).unlink(missing_ok=True)
         active = self.profile / "DevToolsActivePort"
         active.unlink(missing_ok=True)
         headed = os.environ.get("CU_MCP_HEADED", "").strip().lower()
