@@ -174,6 +174,27 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
 
 static uint32_t sdebug[6];
 
+/* An uninitialised tag broadcasts no configuration (block 0 is not part of the
+ * regular-read stream), so it can only be found by asking for block 0 at each
+ * candidate rate until the answer decodes. */
+bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
+    static const uint8_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
+    static const uint8_t order[] = {5, 2, 3, 4, 6, 7, 1, 0};
+    for (unsigned i = 0; i < sizeof(order); i++) {
+        frame_clock = clocks[order[i]];
+        if (!read_capture(0)) {
+            continue;
+        }
+        t55xx_demod_t found;
+        if (t55xx_detect_samples(samples, sample_count, &found, bsp_wdt_feed) &&
+            ((found.configuration >> 18) & 7) == order[i]) {
+            *demod = found;
+            return true;
+        }
+    }
+    return false;
+}
+
 /* The downlink must run at the tag's rate or nothing decodes. */
 void t55xx_radio_set_clock(uint8_t clock) {
     /* Same order as the decoder's clocks[]: the field is a plain index. */

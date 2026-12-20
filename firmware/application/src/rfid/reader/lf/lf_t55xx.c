@@ -57,7 +57,15 @@ static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked,
 }
 
 static bool snapshot(uint8_t *output, t55xx_demod_t *demod) {
-    return snapshot_in(output, demod, false, 0);
+    if (snapshot_in(output, demod, false, 0)) {
+        return true;
+    }
+    if (t55xx_radio_detect_sweep(demod)) {
+        memset(output, 0, LF_T55XX_SNAPSHOT_BYTES);
+        output[0] = LF_T55XX_VERSION;
+        return snapshot_in(output, demod, false, 0);
+    }
+    return false;
 }
 
 static uint32_t fingerprint(const uint8_t *snapshot_data, unsigned count) {

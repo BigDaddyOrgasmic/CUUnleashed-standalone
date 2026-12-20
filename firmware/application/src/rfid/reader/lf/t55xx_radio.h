@@ -19,6 +19,7 @@ bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *dem
     uint32_t *word);
 /* Frame timing follows the tag's bit rate (config bits 16..18). */
 void t55xx_radio_set_clock(uint8_t clock);
+bool t55xx_radio_detect_sweep(t55xx_demod_t *demod);
 /* Login and write in one frame; the key travels with the data. */
 void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word);
 /* Counters for the authenticated path: captured, short, detected, decoded,

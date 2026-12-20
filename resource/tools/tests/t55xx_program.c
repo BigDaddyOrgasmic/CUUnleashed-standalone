@@ -81,6 +81,11 @@ bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation
     return word != 0 && word != UINT32_MAX;
 }
 
+bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
+    (void)demod;
+    return false;
+}
+
 void t55xx_radio_set_clock(uint8_t clock) {
     (void)clock;
 }
