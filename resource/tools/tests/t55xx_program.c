@@ -73,6 +73,14 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t key, const t55xx_demod_t *dem
     }
     return t55xx_radio_read(block, demod, word);
 }
+/* A real configuration is neither erased nor all ones; garbage from a blank
+ * stream is not decodable and must not route to a login. */
+bool t55xx_configuration_valid(uint32_t word, uint16_t clock, uint8_t modulation) {
+    (void)clock;
+    (void)modulation;
+    return word != 0 && word != UINT32_MAX;
+}
+
 bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
     (void)page;
     (void)demod;

@@ -302,8 +302,11 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     uint32_t active_key = 0;
     bool locked_mode = false;
     bool blank_mode = false;
+    /* A config word decoded from a constant stream is garbage, so only a valid
+     * one may route to the login; everything else is treated as blank. */
     if (!detected) {
-        if (demod.configuration & T5577_PWD) {
+        if (t55xx_configuration_valid(demod.configuration, demod.clock_cycles, demod.modulation) &&
+            (demod.configuration & T5577_PWD)) {
             if (!unlock(old_keys, old_count, &demod, &active_key)) {
                 return STATUS_LF_TAG_LOGIN_REQUIRED;
             }
@@ -322,12 +325,16 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     }
     /* Only the format fields change. Extended, AOR and OTP configurations
      * require separate tools. */
-    if (demod.configuration & (0x20000u | 0x200u | 0x100u)) {
+    if (!blank_mode && (demod.configuration & (0x20000u | 0x200u | 0x100u))) {
         return STATUS_NOT_IMPLEMENTED;
     }
     bool set_password = (flags & LF_T55XX_FLAG_SET_PASSWORD) != 0;
     const uint32_t preserved = 0xf0000000u | T5577_POR_DELAY;
-    desired[0] = (desired[0] & ~preserved) | (demod.configuration & preserved);
+    if (blank_mode) {
+        desired[0] |= T5577_POR_DELAY;
+    } else {
+        desired[0] = (desired[0] & ~preserved) | (demod.configuration & preserved);
+    }
     if (set_password) {
         desired[0] |= T5577_PWD;
     } else {
