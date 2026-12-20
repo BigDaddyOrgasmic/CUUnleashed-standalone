@@ -18,8 +18,8 @@
 #define START_GAP_US 240
 #define ZERO_CYCLES_US 192
 #define START_GAP_TC 30
-#define ZERO_TC 24
-#define ONE_TC 54
+#define ZERO_TC 15
+#define ONE_TC 47
 
 #define CAPTURE_SAMPLES RF_LF_CAPTURE_SAMPLES
 

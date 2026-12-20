@@ -17,10 +17,12 @@
 #define PROGRAM_SETTLE_MS 12
 /* Frame timing is expressed in field clocks (Tc); one Tc is 8 us at RF/64 and
  * scales with the tag's own rate, which is what the ATA5577C specifies. */
+/* Taken from PM3's fixed-bit-length timings (29..31 / 17..20 / 15..18 / 47..50
+ * field clocks); the chip times the gaps, so these matter more than the period. */
 #define START_GAP_TC 30
-#define WRITE_GAP_TC 9
-#define ZERO_TC 24
-#define ONE_TC 54
+#define WRITE_GAP_TC 17
+#define ZERO_TC 15
+#define ONE_TC 47
 
 static uint8_t frame_clock = 64;
 
