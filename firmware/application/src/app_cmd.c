@@ -3557,8 +3557,10 @@ void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint
     if (cmd == DATA_CMD_WEB_API) {
         uint8_t output[BLE_API_RESPONSE_MAX];
         uint16_t size = 0;
-        uint16_t result = data_frame_source() == DATA_SOURCE_BLE
-            ? ble_api_request(data, length, output, sizeof(output), &size)
+        data_source_t transport = data_frame_source();
+        api_source_t source = transport == DATA_SOURCE_BLE ? API_SOURCE_BLE : API_SOURCE_USB;
+        uint16_t result = transport == DATA_SOURCE_USB || transport == DATA_SOURCE_BLE
+            ? ble_api_request(source, data, length, output, sizeof(output), &size)
             : STATUS_NOT_IMPLEMENTED;
         auto_response_data(data_frame_make(cmd, result, size, output));
         return;

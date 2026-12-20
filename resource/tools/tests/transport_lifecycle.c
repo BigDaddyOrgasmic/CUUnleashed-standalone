@@ -7,6 +7,7 @@
 #include "data_cmd.h"
 #include "usb_main.h"
 #include "usb_tearoff.h"
+#include "services/control.h"
 
 #define DATA_SOURCE_USB 0
 #define DATA_SOURCE_BLE 1
@@ -35,9 +36,14 @@ static bool final_expected;
 enum { USB_PROFILE_ECM, USB_PROFILE_PENDING, USB_PROFILE_RNDIS };
 static atomic_int usb_profile;
 static unsigned invalidated, cleaned, network_ends, rx_flushed, tx_flushed;
+static unsigned session_disconnects;
 static unsigned usb_queued, incoming;
 static void data_frame_invalidate(int source) {(void)source;invalidated++;}
 static void data_frame_disconnect(int source) {(void)source;cleaned++;}
+void web_session_disconnect(api_source_t source) {
+    assert(source == API_SOURCE_USB);
+    session_disconnects++;
+}
 static void network_disconnect(void) {network_ends++;}
 static void network_poll(void) {}
 static void tud_task(void) {}
@@ -81,7 +87,7 @@ int main(void) {
     g_usb_connected=g_usb_port_opened=true;
     usb_cdc_write(bytes,sizeof(bytes));
     tud_event_hook_cb(0,DCD_EVENT_BUS_RESET,true);
-    assert(invalidated==1 && network_ends==1 && !usb_cdc_tx_ready());
+    assert(invalidated==1 && network_ends==1 && session_disconnects==1 && !usb_cdc_tx_ready());
     assert(tx_size==3 && cleaned==0); /* No foreground state mutation in IRQ. */
     usb_poll();
     assert(cleaned==1 && tx_size==0 && usb_queued==0 && usb_cdc_tx_ready());

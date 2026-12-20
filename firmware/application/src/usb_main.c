@@ -19,6 +19,7 @@ extern char g_extern_product_str[];
 #include "netdata.h"
 #include "st25tb_tearoff.h"
 #include "syssleep.h"
+#include "services/control.h"
 #include "nrf_drv_clock.h"
 #include "nrf_drv_power.h"
 #include "net/network.h"
@@ -177,6 +178,7 @@ static void connection_end(void) {
     g_usb_port_opened = false;
     usb_tearoff_cancel();
     data_frame_invalidate(DATA_SOURCE_USB);
+    web_session_disconnect(API_SOURCE_USB);
     reset_pending = true;
     network_disconnect();
 }

@@ -27,15 +27,18 @@ static uint32_t rtc_ticks;
 static int mode = DEVICE_MODE_READER, resets, field_on, field_off;
 static uint8_t capture_status;
 static bool web_owned;
-enum { DATA_SOURCE_BLE = 1 };
+enum { DATA_SOURCE_USB = 0, DATA_SOURCE_BLE = 1 };
+typedef int data_source_t;
 static unsigned frame_source, ble_calls;
 static unsigned data_frame_source(void) { return frame_source; }
-uint16_t ble_api_request(const uint8_t *request, size_t size, uint8_t *out,
+uint16_t ble_api_request(api_source_t source, const uint8_t *request, size_t size, uint8_t *out,
     size_t capacity, uint16_t *length) {
+    (void)source; (void)request; (void)size;
     assert(web_owned && capacity == BLE_API_RESPONSE_MAX);
     ble_calls++; *length = 0; return STATUS_SUCCESS;
 }
-static bool web_session_active(void) { return web_owned; }
+bool web_session_active(void) { return web_owned; }
+void web_session_disconnect(api_source_t source) { (void)source; }
 static uint32_t app_timer_cnt_get(void) { return rtc_ticks; }
 static uint32_t app_timer_cnt_diff_compute(uint32_t now, uint32_t before) {
     return (now - before) & 0xffffff;
@@ -279,9 +282,13 @@ int main(void) {
     on_data_frame_received(DATA_CMD_WEB_API, 0, 0, NULL);
     assert(ble_calls == 1 && frame.status == STATUS_SUCCESS);
     assert(active && prepared && resets == previous_resets && field_off == previous_off);
-    frame_source = 0;
+    frame_source = DATA_SOURCE_USB;
     on_data_frame_received(DATA_CMD_WEB_API, 0, 0, NULL);
-    assert(ble_calls == 1 && frame.status == STATUS_NOT_IMPLEMENTED);
+    assert(ble_calls == 2 && frame.status == STATUS_SUCCESS);
+    assert(active && prepared && resets == previous_resets && field_off == previous_off);
+    frame_source = 7;
+    on_data_frame_received(DATA_CMD_WEB_API, 0, 0, NULL);
+    assert(ble_calls == 2 && frame.status == STATUS_NOT_IMPLEMENTED);
     assert(active && prepared && resets == previous_resets && field_off == previous_off);
     web_owned = false; control(0);
     return 0;

@@ -37,6 +37,8 @@ static unsigned streamed;
 static uint8_t last_event[CLASSIC_JOB_EVENT_MAX];
 static uint16_t last_event_size;
 bool usb_cdc_tx_ready(void) { return true; }
+static unsigned emitted;
+void app_cmd_emit(data_frame_tx_t *frame) { (void)frame; emitted++; }
 bool ble_stream_response(uint8_t *p, uint16_t n) {
     assert(n >= DATA_FRAME_OVERHEAD_BYTES + 13 && p[0] == 0x11 && p[1] == 0xef);
     assert(((unsigned)p[2] << 8 | p[3]) == DATA_CMD_WEB_EVENT && p[5] == STATUS_SUCCESS);
@@ -211,7 +213,7 @@ static unsigned ble(unsigned operation, uint32_t lease, unsigned argument) {
     ble_request[5] = operation;
     for (unsigned i = 0; i < 4; i++) ble_request[6 + i] = lease >> (24 - i * 8);
     ble_request[10] = argument >> 8; ble_request[11] = argument;
-    assert(ble_api_request(ble_request, BLE_API_REQUEST_HEADER, ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, BLE_API_REQUEST_HEADER, ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_SUCCESS);
     assert(ble_length >= BLE_API_RESPONSE_HEADER && ble_reply[0] == BLE_API_VERSION);
     assert(!memcmp(ble_request + 1, ble_reply + 1, 4));
@@ -234,7 +236,7 @@ static uint32_t ble_start_job(uint32_t lease) {
     assert(ble(BLE_API_KEEPALIVE, lease, 0) == 200);
     ble_request[5] = BLE_API_CLASSIC_JOB_START;
     memcpy(ble_request + BLE_API_REQUEST_HEADER, body, sizeof(body));
-    assert(ble_api_request(ble_request, BLE_API_REQUEST_HEADER + sizeof(body), ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, BLE_API_REQUEST_HEADER + sizeof(body), ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_SUCCESS);
     assert(ble_reply[5] == 0 && ble_reply[6] == 200 && ble_length == 12);
     return (uint32_t)ble_reply[8] << 24 | (uint32_t)ble_reply[9] << 16 |
@@ -332,14 +334,14 @@ static void ble_lifecycle(void) {
 
     assert(ble(BLE_API_STATUS, 0, 0) == 200);
     ble_request[0]++;
-    assert(ble_api_request(ble_request, BLE_API_REQUEST_HEADER, ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, BLE_API_REQUEST_HEADER, ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_PAR_ERR && !ble_length);
     ble_request[0] = BLE_API_VERSION;
-    assert(ble_api_request(ble_request, sizeof(ble_request), ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, sizeof(ble_request), ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_PAR_ERR && !ble_length);
-    assert(ble_api_request(ble_request, BLE_API_REQUEST_HEADER - 1, ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, BLE_API_REQUEST_HEADER - 1, ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_PAR_ERR && !ble_length);
-    assert(ble_api_request(ble_request, BLE_API_REQUEST_HEADER + 1, ble_reply,
+    assert(ble_api_request(API_SOURCE_BLE, ble_request, BLE_API_REQUEST_HEADER + 1, ble_reply,
         sizeof(ble_reply), &ble_length) == STATUS_SUCCESS && ble_reply[6] == (400 & 255));
 }
 
