@@ -191,6 +191,11 @@ and its file evidence.
 
 ## 11. Later
 
+- [ ] Stuck API state after an RF-only boot. `POST /api/session` answers 409 while `/api/status`
+      reports `busy:false`, so every HTTP client is locked out and only a frame-path bootloader
+      entry still works: `rf_only_boot` (set on an NFC-field reset, `ble_main.c`) makes
+      `api_execute()` refuse non-read-only calls and the frame path answer `STATUS_BUSY` for
+      everything but metadata. Needs a full restart, or a recovery the API can trigger itself.
 - [ ] Rename the public repo before opening it: `cu-unleashed` reads like the firmware fork, not
       like an app. `CUUnleashed-standalone` or similar; a GitHub rename plus a remote update.
 - [ ] Decide the GitHub publishing scope. Everything tracked under `software/android` is source,
