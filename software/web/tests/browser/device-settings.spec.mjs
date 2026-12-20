@@ -207,10 +207,7 @@ test('the catalogue stays hidden while the experimental switch is off', async ({
   await expect(page.locator('#feature-gate-toggle')).toBeVisible();
 });
 
-test('the password scan row lives behind the experimental switch and persists', async ({
-  page,
-  request
-}) => {
+test('the password scan row lives behind the experimental switch and persists', async ({ page, request }) => {
   await request.post('/test/reset');
   await page.goto('/#device');
 
