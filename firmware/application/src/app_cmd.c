@@ -3598,9 +3598,12 @@ void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint
         hf_sniff_stop();
     }
     bool web_owned = web_session_active();
+    /* The sniff commands are polled over the frame path by the harness even
+     * while a web lease is open: they are the job, not a control call. */
     if (cmd != DATA_CMD_GET_APP_VERSION && cmd != DATA_CMD_GET_GIT_VERSION &&
         cmd != DATA_CMD_GET_DEVICE_MODEL && cmd != DATA_CMD_GET_DEVICE_CAPABILITIES &&
-        cmd != DATA_CMD_ENTER_BOOTLOADER && web_owned) {
+        cmd != DATA_CMD_ENTER_BOOTLOADER && cmd != DATA_CMD_HF14A_SNIFF_LIVE &&
+        cmd != DATA_CMD_HF15_SNIFF_LIVE && web_owned) {
         auto_response_data(data_frame_make(cmd, STATUS_BUSY, 0, NULL));
         return;
     }
