@@ -20,7 +20,7 @@ from .config import Settings
 from .device import Device
 from .errors import ApiError, CuError, DeviceTimeout
 from .protocol import ProtocolError
-from .safety import guard
+from .safety import backup, guard
 from .web import Serve, WebError, run_spec
 
 RO = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -89,6 +89,80 @@ def _operation(value: int | str) -> int:
 
 def _device_error(exc: Exception) -> ToolError:
     return ToolError(f"device not connected: {exc}. Call device_connect first.")
+
+
+SENSE = {"hf": 0, "lf": 1}
+
+TYPE_NAMES = {
+    0: "undefined", 0xFFFF: "unset",
+    100: "em410x", 101: "em410x_16", 102: "em410x_32", 103: "em410x_64",
+    104: "em410x_electra", 150: "pac", 170: "viking", 180: "jablotron", 200: "hid_prox",
+    201: "ioprox", 310: "idteck",
+    1000: "mifare_mini", 1001: "mifare_1k", 1002: "mifare_2k", 1003: "mifare_4k",
+    1100: "ntag213", 1101: "ntag215", 1102: "ntag216", 1103: "mf0icu1", 1104: "mf0icu2",
+    1105: "mf0ul11", 1106: "mf0ul21", 1107: "ntag210", 1108: "ntag212",
+    1300: "desfire", 1500: "slix_l", 1501: "slix", 2000: "st25tb512_at",
+    3000: "hf14a_4", 3001: "seos",
+}
+
+
+def _outcome(output: bytes) -> None:
+    if len(output) >= 2 and output[1] != p.STATUS_SUCCESS:
+        raise ToolError(f"device reported failure 0x{output[1]:02x}")
+
+
+def _decode_slot(raw: bytes) -> dict:
+    hf_type = int.from_bytes(raw[0:2], "big")
+    lf_type = int.from_bytes(raw[2:4], "big")
+    enabled = raw[4] if len(raw) > 4 else 0
+    at = 5
+
+    def nick() -> str:
+        nonlocal at
+        if at >= len(raw):
+            return ""
+        length = raw[at]
+        at += 1
+        value = raw[at:at + length].decode("utf-8", "replace")
+        at += length
+        return value
+
+    hf_nick, lf_nick = nick(), nick()
+    revisions = raw[at:at + 8].ljust(8, b"\x00")
+    return {
+        "hf_type": hf_type, "lf_type": lf_type,
+        "type": {"hf": TYPE_NAMES.get(hf_type, str(hf_type)),
+                 "lf": TYPE_NAMES.get(lf_type, str(lf_type))},
+        "enabled": {"hf": bool(enabled & 1), "lf": bool(enabled & 2)},
+        "nick": {"hf": hf_nick, "lf": lf_nick},
+        "revision": {"hf": int.from_bytes(revisions[0:4], "big"),
+                     "lf": int.from_bytes(revisions[4:8], "big")},
+    }
+
+
+async def _slot_info(ctx: Context, slot: int) -> dict:
+    raw = await _api(ctx, p.OPERATION["SLOT"], argument=slot, lease=0)
+    if len(raw) < 5:
+        raise ToolError("short slot reply")
+    return _decode_slot(raw)
+
+
+async def _dump(ctx: Context, slot: int, sense: str) -> tuple[int, bytes]:
+    await _run(ctx.device.open_session, "slot")
+    opened = await _api(ctx, p.OPERATION["SLOT_OPEN"], 0, bytes([slot, SENSE[sense]]))
+    if len(opened) < 6:
+        raise ToolError("short slot open reply")
+    total = int.from_bytes(opened[:2], "big")
+    revision = int.from_bytes(opened[2:6], "big")
+    blob = bytearray()
+    while len(blob) < total:
+        count = min(512, total - len(blob))
+        chunk = await _api(ctx, p.OPERATION["SLOT_READ"], 0,
+                           len(blob).to_bytes(2, "big") + count.to_bytes(2, "big"))
+        if not chunk:
+            raise ToolError("device returned a short slot read")
+        blob += chunk
+    return revision, bytes(blob)
 
 
 def register(server: MCPServer, ctx: Context) -> None:
@@ -243,7 +317,104 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
 
 
 def _register_slots(server: MCPServer, ctx: Context) -> None:
-    pass
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def slots() -> dict:
+        """All 8 slots with types, nicknames, enable bits and revisions."""
+        return {"slots": [await _slot_info(ctx, index) for index in range(8)]}
+
+    @server.tool(annotations=RO, structured_output=True)
+    @guard(ctx.settings)
+    async def slot_dump(slot: Slot, sense: Sense) -> dict:
+        """Base64 image blob and revision of one frequency of a slot."""
+        revision, blob = await _dump(ctx, slot, sense)
+        return {"slot": slot, "sense": sense, "revision": revision,
+                "blob_b64": base64.b64encode(blob).decode()}
+
+    @server.tool(annotations=DEST, structured_output=True)
+    @guard(ctx.settings, destructive=True)
+    async def slot_restore(
+        slot: Slot,
+        sense: Sense,
+        blob_b64: Annotated[str, Field(description="slot image from slot_dump")],
+        name: Annotated[str, Field(max_length=32, description="nickname")] = "",
+        enable: Annotated[bool, Field(description="keep the frequency enabled")] = True,
+        confirm: Confirmed = False,
+    ) -> dict:
+        """Replace one frequency: BEGIN/WRITE/COMMIT after backing up the old image."""
+        blob = _unbase64(blob_b64, "blob_b64")
+        if not 9 <= len(blob) <= p.MAX_BODY:
+            raise ToolError("blob must be 9 bytes up to the slot image limit")
+        name_bytes = name.encode()
+        revision, current = await _dump(ctx, slot, sense)
+        path = await backup(ctx.settings, f"slot{slot}-{sense}", current)
+        await _run(ctx.device.open_session, "slot")
+        await _api(ctx, p.OPERATION["SLOT_BEGIN"], 0,
+                   bytes([slot, SENSE[sense]]) + len(blob).to_bytes(2, "big") +
+                   revision.to_bytes(4, "big"))
+        cursor = 0
+        while cursor < len(blob):
+            chunk = blob[cursor:cursor + 1022]
+            await _api(ctx, p.OPERATION["SLOT_WRITE"], 0, cursor.to_bytes(2, "big") + chunk)
+            cursor += len(chunk)
+        _outcome(await _api(ctx, p.OPERATION["SLOT_COMMIT"], 0,
+                            bytes([1 if enable else 0, len(name_bytes)]) + name_bytes))
+        return {"slot": slot, "sense": sense, "bytes": len(blob), "revision": revision,
+                "backup": path}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def slot_activate(slot: Slot) -> dict:
+        """Make a slot the active emulation slot."""
+        info = await _slot_info(ctx, slot)
+        for sense in SENSE:
+            _, blob = await _dump(ctx, slot, sense)
+            await backup(ctx.settings, f"slot{slot}-{sense}", blob)
+        _outcome(await _api(ctx, p.OPERATION["SLOT_ACTIVATE"], 0,
+                            bytes([slot]) + info["revision"]["hf"].to_bytes(4, "big") +
+                            info["revision"]["lf"].to_bytes(4, "big")))
+        return {"active": slot}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def slot_nick(
+        slot: Slot,
+        sense: Sense,
+        name: Annotated[str, Field(max_length=32, description="new nickname")],
+    ) -> dict:
+        """Rename one frequency of a slot."""
+        name_bytes = name.encode()
+        info = await _slot_info(ctx, slot)
+        _, blob = await _dump(ctx, slot, sense)
+        path = await backup(ctx.settings, f"slot{slot}-{sense}", blob)
+        _outcome(await _api(ctx, p.OPERATION["SLOT_NICK"], 0,
+                            bytes([slot, SENSE[sense]]) +
+                            info["revision"][sense].to_bytes(4, "big") + name_bytes))
+        return {"slot": slot, "sense": sense, "name": name, "backup": path}
+
+    @server.tool(annotations=ACT, structured_output=True)
+    @guard(ctx.settings, read_only=True)
+    async def slot_enable(slot: Slot, sense: Sense, enabled: bool = True) -> dict:
+        """Toggle one frequency of a slot."""
+        info = await _slot_info(ctx, slot)
+        _, blob = await _dump(ctx, slot, sense)
+        path = await backup(ctx.settings, f"slot{slot}-{sense}", blob)
+        _outcome(await _api(ctx, p.OPERATION["SLOT_ENABLE"], 0,
+                            bytes([slot, SENSE[sense]]) +
+                            info["revision"][sense].to_bytes(4, "big") + bytes([enabled])))
+        return {"slot": slot, "sense": sense, "enabled": enabled, "backup": path}
+
+    @server.tool(annotations=DEST, structured_output=True)
+    @guard(ctx.settings, destructive=True)
+    async def slot_clear(slot: Slot, sense: Sense, confirm: Confirmed = False) -> dict:
+        """Clear one frequency of a slot."""
+        info = await _slot_info(ctx, slot)
+        _, blob = await _dump(ctx, slot, sense)
+        path = await backup(ctx.settings, f"slot{slot}-{sense}", blob)
+        _outcome(await _api(ctx, p.OPERATION["SLOT_CLEAR"], 0,
+                            bytes([slot, SENSE[sense]]) +
+                            info["revision"][sense].to_bytes(4, "big")))
+        return {"slot": slot, "sense": sense, "cleared": True, "backup": path}
 
 
 def _register_rf(server: MCPServer, ctx: Context) -> None:
