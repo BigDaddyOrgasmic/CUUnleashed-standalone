@@ -1,6 +1,6 @@
 import { hex } from './transport.mjs';
 import { typeName } from '../documents/slot-image.mjs';
-import { inspectLfChip } from './lf-program.mjs';
+import { inspectLfChip, lfChipInfo } from './lf-program.mjs';
 
 const PROTOCOLS = [
   { command: 3000, type: 100, size: 5, payload: [] },
@@ -85,7 +85,7 @@ export async function scanLf(device, onFamily = () => {}) {
         unitBytes: 1,
         memory: [],
         card: { uid: [], atqa: [], sak: 0, ats: [] },
-        lf: { chip },
+        lf: { chip, clock: lfChipInfo(chip)?.clock },
         warnings: ['Chip detected; no supported broadcast ID decoded']
       };
     }

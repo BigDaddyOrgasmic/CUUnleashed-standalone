@@ -122,8 +122,11 @@ test('blank T55xx discovery and recorded chip details survive a draft without cl
   });
   assert.equal(doc.type, undefined);
   assert.deepEqual(doc.memory, []);
+  // A chip scan records its radio rate so a later copy keeps it.
+  assert.equal(doc.lf.clock, 64);
   const restored = await restoreDraft(serializeDraft(doc));
   assert.deepEqual(restored.lf.chip, before);
+  assert.equal(restored.lf.clock, 64);
   assert.deepEqual(restored.memory, []);
   doc.lf.chip[0] = -1;
   await assert.rejects(restoreDraft(serializeDraft(doc)), /LF observation/);
@@ -263,4 +266,16 @@ test('a plan that turns the password bit on is accepted', async () => {
   const plan = await prepareLfCopy(device, source, { setPassword: true, password: '20206666' });
   assert.equal((plan.blocks[0] & 0x10) !== 0, true);
   assert.equal(plan.protocol, 2);
+});
+
+test('preparing a copy keeps a non-standard radio clock', async () => {
+  const sent = [];
+  const device = {
+    command: async (_command, payload) => {
+      sent.push([...payload]);
+      return planReply(2);
+    }
+  };
+  await prepareLfCopy(device, { ...source, lf: { clock: 40 } });
+  assert.equal(sent[0][9], 40);
 });

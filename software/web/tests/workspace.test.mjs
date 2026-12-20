@@ -546,11 +546,13 @@ test('RFID drafts retain their ID and conversion warning without a device sessio
     unitBytes: 5,
     card: { uid: [], atqa: [], sak: 0, ats: [] },
     memory: [[1, 2, 3, 4, 5]],
+    lf: { clock: 40 },
     warnings: ['Detected clock/32; Chameleon slot emulation uses clock/64']
   };
   const restored = await restoreDraft(JSON.stringify({ version: 1, document }));
 
   assert.deepEqual(restored.memory, document.memory);
+  assert.equal(restored.lf.clock, 40);
   assert.deepEqual(restored.warnings, document.warnings);
   assert.equal(restored.slot, undefined);
 });

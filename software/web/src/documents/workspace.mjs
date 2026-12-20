@@ -650,7 +650,7 @@ export async function restoreDraft(text, signal) {
               typeof value !== 'string' ||
               value.length > 128
           ))) ||
-      (lf.clock !== undefined && ![16, 32, 64].includes(lf.clock)) ||
+      (lf.clock !== undefined && ![8, 16, 32, 40, 50, 64, 100, 128].includes(lf.clock)) ||
       (lf.chip !== undefined &&
         lf.chip !== null &&
         (!Array.isArray(lf.chip) ||
