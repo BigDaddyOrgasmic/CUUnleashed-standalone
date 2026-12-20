@@ -37,8 +37,8 @@ def find_chrome(settings: Settings) -> str:
     if node and web.is_dir():
         try:
             done = subprocess.run(
-                [node, "-e", "const {chromium}=require('playwright-core');"
-                             "console.log(chromium.executablePath())"],
+                [node, "-e", ("const {chromium}=require('playwright-core');"
+                              "console.log(chromium.executablePath())")],
                 cwd=web, check=True, capture_output=True, text=True, timeout=30)
             candidate = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else ""
             if candidate and Path(candidate).is_file():
@@ -73,7 +73,7 @@ class Browser:
         self._prompted: list[str] = []
         self._selected: set[str] = set()
 
-    async def start(self) -> "Browser":
+    async def start(self) -> Browser:
         if self._process is not None:
             return self
         chrome = find_chrome(self.settings)
