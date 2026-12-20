@@ -39,6 +39,13 @@ static uint16_t last_event_size;
 bool usb_cdc_tx_ready(void) { return true; }
 static unsigned emitted;
 void app_cmd_emit(data_frame_tx_t *frame) { (void)frame; emitted++; }
+#ifdef PROJECT_CU_DEV
+/* The dev group is not under test here; answer nothing. */
+data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    (void)cmd; (void)status; (void)length; (void)data;
+    return NULL;
+}
+#endif
 bool ble_stream_response(uint8_t *p, uint16_t n) {
     assert(n >= DATA_FRAME_OVERHEAD_BYTES + 13 && p[0] == 0x11 && p[1] == 0xef);
     assert(((unsigned)p[2] << 8 | p[3]) == DATA_CMD_WEB_EVENT && p[5] == STATUS_SUCCESS);
