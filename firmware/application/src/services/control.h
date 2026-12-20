@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 typedef struct { unsigned status; const char *type; size_t size; } api_response_t;
-typedef enum { API_SOURCE_HTTP, API_SOURCE_BLE } api_source_t;
+typedef enum { API_SOURCE_HTTP, API_SOURCE_BLE, API_SOURCE_USB } api_source_t;
 typedef enum {
     API_DEVICE,
     API_SLOT,
@@ -41,3 +41,4 @@ bool web_session_active(void);
 void web_session_end(void);
 /* Interrupt-safe notification; RF/storage cleanup belongs to the main loop. */
 void web_session_disconnect(api_source_t source);
+bool api_source_supported(api_source_t source);

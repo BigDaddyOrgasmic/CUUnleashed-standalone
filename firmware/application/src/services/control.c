@@ -50,8 +50,12 @@ void web_session_end(void) {
 }
 
 void web_session_disconnect(api_source_t source) {
-    if (source == API_SOURCE_HTTP || source == API_SOURCE_BLE)
+    if (api_source_supported(source))
         atomic_fetch_or(&disconnected_sources, 1u << source);
+}
+
+bool api_source_supported(api_source_t source) {
+    return source == API_SOURCE_HTTP || source == API_SOURCE_BLE || source == API_SOURCE_USB;
 }
 
 void web_session_poll(void) {
@@ -76,7 +80,7 @@ static api_response_t result(unsigned status, size_t size) {
 api_response_t api_execute(api_source_t source, api_operation_t operation,
     uint32_t id, uint16_t argument, const uint8_t *body, size_t size,
     uint8_t *output, size_t capacity) {
-    if (source != API_SOURCE_HTTP && source != API_SOURCE_BLE) return result(400, 0);
+    if (!api_source_supported(source)) return result(400, 0);
     bool read_only = operation <= API_UNKNOWN_READ;
     web_session_poll();
     if (session && session_source != source && !read_only) return result(409, 0);
