@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <string.h>
 #include "bsp_delay.h"
 #include "bsp_time.h"
 #include "bsp_wdt.h"
@@ -155,6 +156,12 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
     bsp_delay_ms(PROGRAM_SETTLE_MS);
 }
 
+static uint32_t sdebug[6];
+
+void t55xx_radio_debug(uint32_t *out) {
+    memcpy(out, sdebug, sizeof(sdebug));
+}
+
 /* A locked tag needs the password inside the same frame as the read. */
 static bool capture_auth(uint8_t block, uint32_t password) {
     samples = rf_lf_workspace();
@@ -164,6 +171,7 @@ static bool capture_auth(uint8_t block, uint32_t password) {
     transfer.password = true;
     capture_active = false;
     sample_count = 0;
+    sdebug[5]++;
     request_timeslot(40000, exchange_timeslot);
     autotimer *timer = bsp_obtain_timer(0);
     while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
@@ -172,7 +180,13 @@ static bool capture_auth(uint8_t block, uint32_t password) {
     bsp_return_timer(timer);
     capture_active = false;
     lf_125khz_radio_saadc_disable();
-    return sample_count == CAPTURE_SAMPLES;
+    sdebug[4] = sample_count;
+    if (sample_count != CAPTURE_SAMPLES) {
+        sdebug[1]++;
+        return false;
+    }
+    sdebug[0]++;
+    return true;
 }
 
 bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
@@ -180,6 +194,7 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
     for (unsigned attempt = 0; attempt < 2; attempt++) {
         if (capture_auth(block, password) &&
             t55xx_read_samples(samples, sample_count, demod, word)) {
+            sdebug[3]++;
             return true;
         }
     }
@@ -191,6 +206,7 @@ bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod) {
     for (unsigned attempt = 0; attempt < 2; attempt++) {
         if (capture_auth(0, password) &&
             t55xx_detect_samples(samples, sample_count, demod, bsp_wdt_feed)) {
+            sdebug[2]++;
             return true;
         }
     }

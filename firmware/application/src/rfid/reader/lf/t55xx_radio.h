@@ -16,3 +16,6 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t password, const t55xx_demod_t
 bool t55xx_radio_detect_auth(uint32_t password, t55xx_demod_t *demod);
 /* Login and write in one frame; the key travels with the data. */
 void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word);
+/* Counters for the authenticated path: captured, short, detected, decoded,
+ * last sample count, attempts. */
+void t55xx_radio_debug(uint32_t *out);

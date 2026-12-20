@@ -118,6 +118,10 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t key, uint32_t word) {
     t55xx_radio_write(block, word);
 }
 
+void t55xx_radio_debug(uint32_t *out) {
+    memset(out, 0, 8 * sizeof(*out));
+}
+
 static void reset(void) {
     memset(memory, 0, sizeof(memory));
     memory[0] = 0x00148041;
@@ -345,5 +349,9 @@ int main(void) {
     request[15] = 0;
 
     (void)protect;
+    /* Operation 3 reports the radio counters instead of a snapshot. */
+    uint8_t probe[7] = {2, 3, 0, 0, 0, 0, 0};
+    assert(lf_t55xx_command(probe, 7, output, &length) == STATUS_LF_TAG_OK);
+    assert(length == 32);
     return 0;
 }
