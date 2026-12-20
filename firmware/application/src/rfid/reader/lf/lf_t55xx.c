@@ -194,7 +194,7 @@ static bool unlock(const uint8_t *keys, unsigned count, t55xx_demod_t *demod,
 uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     uint8_t *output, uint16_t *length) {
     *length = 0;
-    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 3 ||
+    if (size < 7 || request[0] != LF_T55XX_VERSION || request[1] > 4 ||
         (request[2] & ~(LF_T55XX_FLAG_NO_PASSWORD | LF_T55XX_FLAG_SET_PASSWORD)) ||
         bytes_to_num(request + 3, 4) != 0) {
         return STATUS_PAR_ERR;
@@ -208,6 +208,21 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     unsigned old_count = 0;
     unsigned fingerprint_at = 0;
     uint32_t new_password = 0;
+    if (operation == 4) {
+        /* Page 1 holds the lock bits and the trace word; bench diagnosis. */
+        if (size != 7) {
+            return STATUS_PAR_ERR;
+        }
+        t55xx_demod_t page_demod;
+        snapshot(output, &page_demod);
+        for (unsigned i = 0; i < 2; i++) {
+            uint32_t word = 0;
+            t55xx_radio_read_page(1, (uint8_t)i, &page_demod, &word);
+            num_to_bytes(word, 4, output + i * 4);
+        }
+        *length = 8;
+        return STATUS_LF_TAG_OK;
+    }
     if (operation == 0 || operation == 3) {
         if (size != 7) {
             return STATUS_PAR_ERR;

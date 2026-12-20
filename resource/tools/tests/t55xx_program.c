@@ -21,6 +21,7 @@ static uint8_t order[256];
 static bool corrupt_write;
 static bool broadcast_only;
 static uint8_t unreadable_mask;
+static uint32_t lock_bits;
 static bool field_on;
 
 bool t55xx_radio_detect(t55xx_demod_t *demod) {
@@ -71,6 +72,12 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t key, const t55xx_demod_t *dem
         unlocked = true;
     }
     return t55xx_radio_read(block, demod, word);
+}
+bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
+    (void)page;
+    (void)demod;
+    *word = block == 0 ? lock_bits : 0;
+    return true;
 }
 bool t55xx_radio_detect_auth(uint32_t key, t55xx_demod_t *demod) {
     uint32_t word;
@@ -366,6 +373,12 @@ int main(void) {
     scan[2] = LF_T55XX_FLAG_SET_PASSWORD;
     assert(lf_t55xx_command(scan, 7, output, &length) == STATUS_LF_TAG_OK);
     assert(output[1] == 1 && (output[2] & 7) == 7);
+
+    /* Operation 4 reports the page-1 lock word. */
+    lock_bits = 0x0000ff00;
+    uint8_t locks[7] = {2, 4, 0, 0, 0, 0, 0};
+    assert(lf_t55xx_command(locks, 7, output, &length) == STATUS_LF_TAG_OK);
+    assert(length == 8 && bytes_to_num(output, 4) == 0x0000ff00);
 
     /* Operation 3 reports the radio counters instead of a snapshot. */
     uint8_t probe[7] = {2, 3, 0, 0, 0, 0, 0};

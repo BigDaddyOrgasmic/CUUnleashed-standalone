@@ -26,6 +26,7 @@ static volatile bool capture_active;
 
 static struct {
     uint8_t block;
+    bool page;
     bool write;
     /* Password commands carry a 1 in the sequence bit that follows the
      * opcode; a plain page-0 write leaves it 0. */
@@ -68,7 +69,7 @@ static void send_bits(uint32_t value, unsigned bits) {
 
 static void exchange_timeslot(void) {
     gap(START_GAP_US);
-    send_bits(T5577_OPCODE_PAGE0, 2);
+    send_bits(transfer.page ? T5577_OPCODE_PAGE1 : T5577_OPCODE_PAGE0, 2);
     if (transfer.password) {
         /* A password command carries the 32-bit password straight after the
          * opcode, then the lock bit, the data on a write and the address
@@ -106,6 +107,7 @@ static void exchange_timeslot(void) {
 static bool read_capture_here(uint8_t block) {
     samples = rf_lf_workspace();
     transfer.block = block;
+    transfer.page = false;
     transfer.write = false;
     transfer.password = false;
     capture_active = false;
@@ -140,6 +142,7 @@ void t55xx_radio_end(void) {
 
 void t55xx_radio_password_here(uint32_t word) {
     transfer.block = 7;
+    transfer.page = false;
     transfer.word = word;
     transfer.data = word;
     transfer.write = true;
@@ -151,6 +154,7 @@ void t55xx_radio_password_here(uint32_t word) {
 /* The key rides in the frame, so no separate login is needed. */
 void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
     transfer.block = block;
+    transfer.page = false;
     transfer.word = password;
     transfer.data = word;
     transfer.write = true;
@@ -169,6 +173,7 @@ void t55xx_radio_debug(uint32_t *out) {
 static bool capture_auth(uint8_t block, uint32_t password) {
     samples = rf_lf_workspace();
     transfer.block = block;
+    transfer.page = false;
     transfer.word = password;
     transfer.write = false;
     transfer.password = true;
@@ -190,6 +195,36 @@ static bool capture_auth(uint8_t block, uint32_t password) {
     }
     sdebug[0]++;
     return true;
+}
+
+/* Page 1 carries the lock bits and the trace word; page 0 cannot reach them. */
+bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod,
+    uint32_t *word) {
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        samples = rf_lf_workspace();
+        start_lf_125khz_radio();
+        bsp_delay_ms(FIELD_SETTLE_MS);
+        transfer.block = block;
+        transfer.page = page;
+        transfer.write = false;
+        transfer.password = false;
+        capture_active = false;
+        sample_count = 0;
+        request_timeslot(40000, exchange_timeslot);
+        autotimer *timer = bsp_obtain_timer(0);
+        while (sample_count < CAPTURE_SAMPLES && NO_TIMEOUT_1MS(timer, CAPTURE_TIMEOUT_MS)) {
+            bsp_wdt_feed();
+        }
+        bsp_return_timer(timer);
+        capture_active = false;
+        lf_125khz_radio_saadc_disable();
+        stop_lf_125khz_radio();
+        if (sample_count == CAPTURE_SAMPLES &&
+            t55xx_read_samples(samples, sample_count, demod, word)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
@@ -252,6 +287,7 @@ bool t55xx_radio_read(uint8_t block,
 
 void t55xx_radio_write_here(uint8_t block, uint32_t word) {
     transfer.block = block;
+    transfer.page = false;
     transfer.word = word;
     transfer.write = true;
     transfer.password = false;
