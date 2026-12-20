@@ -1,6 +1,7 @@
 #ifndef DATAFRAME_H
 #define DATAFRAME_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -39,6 +40,9 @@ data_frame_tx_t *data_frame_make(
     uint16_t length,
     uint8_t *data
 );
+
+/* Two's-complement checksum over a byte range, as used by the frame codecs. */
+uint8_t data_frame_lrc(const uint8_t *data, size_t size);
 
 
 #endif // DATAFRAME_H

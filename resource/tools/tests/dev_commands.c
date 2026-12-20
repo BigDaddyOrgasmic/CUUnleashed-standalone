@@ -1,0 +1,58 @@
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#define PROJECT_CU_DEV 1
+
+#include "app_status.h"
+#include "data_cmd.h"
+#include "utils/dataframe.h"
+
+static uint8_t tx_buffer[4096];
+static data_frame_tx_t tx = {.buffer = tx_buffer};
+static uint16_t delay_calls;
+static uint16_t delay_total;
+
+void nrf_delay_ms(uint32_t ms) { delay_calls++; delay_total += ms; }
+void app_run_button_function(uint8_t index) { (void)index; }
+uint32_t nrf_power_resetreas_get(void) { return 4; }
+
+data_frame_tx_t *data_frame_make(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    tx_buffer[0] = 0x11;
+    tx_buffer[2] = cmd >> 8; tx_buffer[3] = cmd;
+    tx_buffer[4] = status >> 8; tx_buffer[5] = status;
+    tx_buffer[6] = length >> 8; tx_buffer[7] = length;
+    tx.length = 9 + length + 1;
+    if (length) memcpy(tx_buffer + 9, data, length);
+    tx_buffer[tx.length - 1] = 0;
+    return &tx;
+}
+uint8_t data_frame_lrc(const uint8_t *data, size_t size) {
+    uint8_t sum = 0;
+    while (size--) sum += *data++;
+    return (uint8_t)(0x100 - sum);
+}
+
+#include "../../firmware/application/src/dev/dev_cmd.c"
+
+static void test_log_ring_wraps_and_clears(void) {
+    dev_cmd_init();
+    for (unsigned i = 0; i < 70; i++) dev_cmd_log(9, i);
+    data_frame_tx_t *log = dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
+    assert(log != NULL);
+    uint16_t count = (uint16_t)(tx_buffer[9] << 8 | tx_buffer[10]);
+    assert(count == 48);
+    /* Entry stride is 8 bytes (uptime BE32, category, code, pad); code sits at +5. */
+    uint8_t last = tx_buffer[9 + 2 + 47 * 8 + 5];
+    assert(last == 69);
+    dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
+    log = dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
+    assert((tx_buffer[9] << 8 | tx_buffer[10]) == 0);
+    puts("dev log: ok");
+}
+
+int main(void) {
+    test_log_ring_wraps_and_clears();
+    return 0;
+}

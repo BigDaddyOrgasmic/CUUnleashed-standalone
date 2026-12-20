@@ -63,6 +63,10 @@ static uint8_t compute_lrc(uint8_t *buf, uint16_t bufsize) {
     return 0x100 - lrc;
 }
 
+uint8_t data_frame_lrc(const uint8_t *data, size_t size) {
+    return compute_lrc((uint8_t *)data, (uint16_t)size);
+}
+
 //
 //  !!!!!!!!!!!!!!!!! NRF_LOG_HEXDUMP_INFO() printing long data can cause freezing and needs to be fixed. !!!!!!!!!!!!!!!!!
 //  FIXME.
