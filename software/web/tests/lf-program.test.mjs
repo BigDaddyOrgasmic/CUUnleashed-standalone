@@ -134,8 +134,8 @@ const versioned = (version, blocks = before, flags = 0) => {
   return bytes;
 };
 
-const planReply = (version) => {
-  const bytes = reply();
+const planReply = (version, verified = false) => {
+  const bytes = reply(verified);
   bytes[0] = version;
   return bytes;
 };
@@ -210,4 +210,17 @@ test('inspection accepts a protocol 2 snapshot and refuses a foreign version', a
   assert.equal(blocks.length, 7);
   assert.equal(blocks[0], before[0]);
   await assert.rejects(inspectLfChip({ command: async () => versioned(3) }), /T55xx/);
+});
+
+test('a protocol 2 read-back decodes against its own plan', async () => {
+  const device = {
+    check() {},
+    async command(_command, data) {
+      return data[1] === 2 ? planReply(2, true) : planReply(2);
+    }
+  };
+  const plan = await prepareLfCopy(device, source);
+  assert.equal(plan.protocol, 2);
+  const actual = await programLfCopy(device, plan);
+  assert.deepEqual(actual.slice(0, 3), desired.slice(0, 3));
 });

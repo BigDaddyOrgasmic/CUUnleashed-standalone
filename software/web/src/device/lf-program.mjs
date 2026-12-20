@@ -198,7 +198,7 @@ export async function programLfCopy(device, plan) {
   }
   let actual;
   try {
-    actual = decodeLfChip(reply);
+    actual = decodeLfChip(reply, plan.protocol ?? LEGACY);
   } catch {
     throw new Error('T55xx verification unavailable. Read the tag before retrying.');
   }
