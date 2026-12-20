@@ -37,6 +37,35 @@ When merging a newer upstream tag, re-apply each row instead of taking upstream'
 - `software/web/README.md` describes the injection and the mobile limitation.
 - `docs/README.md` links the app page.
 - `AGENTS.md` says not to re-import the shim into `app.mjs`.
+- `firmware/application/src/services/control.h` adds `API_SOURCE_USB`.
+- `firmware/application/src/services/control.c` accepts the USB source, logs session lifecycle and hosts the dev hooks.
+- `firmware/application/src/net/ble_api.h` takes a source parameter for the web envelope.
+- `firmware/application/src/net/ble_api.c` routes web-envelope events back to their transport.
+- `firmware/application/src/app_cmd.c` answers 1090 over USB and registers the dev commands.
+- `firmware/application/src/app_cmd.h` exports the frame emitter used by the event poll.
+- `firmware/application/src/app_main.c` exports the button-function wrapper.
+- `firmware/application/src/usb_main.c` ends the USB session on unplug.
+- `firmware/application/src/utils/dataframe.c` exports the LRC helper.
+- `firmware/application/src/utils/dataframe.h` declares the LRC helper.
+- `firmware/application/src/data_cmd.h` carries the dev command numbers.
+- `firmware/application/src/services/device_api.c` reports the dev build in the device JSON.
+- `firmware/application/Makefile` adds the `CU_DEV` define.
+- `dev` adds the `--dev` build/flash switch.
+- `resource/tools/native_test.py` takes include paths.
+- `software/README.md` links the MCP usage doc.
+- `UPSTREAM.md` carries these rows.
+- `docs/releases.md` points the app links at the public Pages site.
+- `docs/web-updates.md` points the app links at the public Pages site.
+- `firmware/application/application.ld` carries the extra FDS page and its flash bounds.
+- `firmware/application/src/sdk_config.h` sizes the FDS area for that page.
+- `firmware/bootloader/src/sdk_config.h` sizes the DFU app area for the shrunken FDS.
+- `firmware/bootloader/version.json` bumps the bootloader for the resized app area.
+- `firmware/common/web_update.h` keeps the update bounds in step with the FDS layout.
+- `resource/tools/serve_web.py` accepts a password plan and hardens the hex fields.
+- `resource/tools/test_web_contracts.py` pins the password flag, the connect-src quoting and the update bounds.
+- `resource/tools/web_update.py` matches the resized FDS area.
+- `software/web/src/ui/lf-chip.mjs` points at the password option from an unidentified chip.
+- `software/web/tests/browser/studio.spec.mjs` covers that password option.
 
 ## Files the fork added before the app work
 

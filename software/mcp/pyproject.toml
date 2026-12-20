@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cu-mcp"
+version = "0.1.0"
+description = "Agent-driven development harness for the Chameleon Ultra"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2.3,<3", "pydantic>=2.7", "pyserial>=3.5", "anyio>=4", "websockets>=13"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "anyio>=4", "ruff==0.17.6"]
+
+[project.scripts]
+cu-mcp = "cu_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cu_mcp*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = ["hardware: needs the attached Ultra"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

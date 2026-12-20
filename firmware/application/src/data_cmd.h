@@ -54,6 +54,16 @@
 #define DATA_CMD_SET_LONG_PRESS_THRESHOLD       (1042)
 #define DATA_CMD_SLOT_SNAPSHOT                  (1043)
 
+// Dev-only hooks; compiled with PROJECT_CU_DEV.
+#define DATA_CMD_DEV_FAULT                      (1500)
+#define DATA_CMD_DEV_LOG                        (1501)
+#define DATA_CMD_DEV_BLE_LIMIT                  (1502)
+#define DATA_CMD_DEV_SIM                        (1503)
+#define DATA_CMD_DEV_STATS                      (1504)
+#define DATA_CMD_DEV_ECHO                       (1505)
+#define DATA_CMD_DEV_BUTTON                     (1506)
+#define DATA_CMD_DEV_MCP                        (1510)
+
 //
 // ******************************************************************
 

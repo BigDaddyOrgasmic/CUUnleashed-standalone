@@ -20,11 +20,13 @@ def function(source, name):
     return source[match.start():end]
 
 
-def run_c(source):
+def run_c(source, includes=()):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp)
         (path / 'test.c').write_text(source)
-        subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2',
-                        '-fsanitize=address,undefined', str(path / 'test.c'),
-                        '-o', str(path / 'test')], check=True)
+        command = ['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-O2',
+                   '-fsanitize=address,undefined']
+        for include in includes:
+            command += ['-I', str(include)]
+        subprocess.run(command + [str(path / 'test.c'), '-o', str(path / 'test')], check=True)
         subprocess.run([str(path / 'test')], check=True, timeout=10)
