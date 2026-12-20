@@ -9,7 +9,6 @@ import sys
 from pathlib import Path
 
 import anyio
-
 from mcp import Client, StdioServerParameters
 from mcp.types import TextContent
 
@@ -35,17 +34,17 @@ async def main() -> int:
         env={"CU_MCP_PORT": PORT, "CU_MCP_IDLE_DISCONNECT_S": "60", "PATH": os.environ["PATH"]},
     )
     async with Client(params, raise_exceptions=True) as client:
-        status = (await client.call_tool("device_connect", {})).structured
+        status = (await client.call_tool("device_connect", {})).structured_content
         assert status["dev"] is True, status
         pass_("connect reports dev firmware")
 
         await client.call_tool("session_open", {"kind": "reader"})
         await client.call_tool("dev_sim", {"family": "a"})
-        found = (await client.call_tool("hf_search", {"family": "a"})).structured
-        assert "DEADBEEF" in found["data_b64"] or "deadbeef" in found["data_b64"].lower(), found
+        found = (await client.call_tool("hf_search", {"family": "a"})).structured_content
+        assert found["uid"] == "deadbeef", found
         pass_("simulated NFC-A answers hf_search")
 
-        hello = (await client.call_tool("api", {"op": 0, "lease": 0})).structured
+        hello = (await client.call_tool("api", {"op": 0, "lease": 0})).structured_content
         assert hello["body_b64"].startswith("A"), hello
         pass_("hello returns protocol version 1")
 
