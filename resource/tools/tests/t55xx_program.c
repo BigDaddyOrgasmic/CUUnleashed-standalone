@@ -17,7 +17,7 @@ static bool locked;
 static bool unlocked;
 static unsigned writes;
 static unsigned reads;
-static uint8_t order[64];
+static uint8_t order[256];
 static bool corrupt_write;
 static bool broadcast_only;
 static uint8_t unreadable_mask;
@@ -51,6 +51,8 @@ void t55xx_radio_begin(void) {
 }
 void t55xx_radio_end(void) {
     field_on = false;
+    /* A login does not survive the field: every later frame needs the key. */
+    unlocked = false;
 }
 bool t55xx_radio_read_here(uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
     /* Password mode only survives inside one field-on window. */
@@ -79,7 +81,7 @@ void t55xx_radio_password_here(uint32_t word) {
 }
 
 void t55xx_radio_password(uint32_t word) {
-    assert(writes < 64);
+    assert(writes < sizeof(order));
     order[writes++] = 9;
     if (locked && !unlocked && word == password) {
         unlocked = true;
@@ -87,7 +89,7 @@ void t55xx_radio_password(uint32_t word) {
 }
 
 void t55xx_radio_write(uint8_t block, uint32_t word) {
-    assert(block < 8 && writes < 64);
+    assert(block < 8 && writes < sizeof(order));
     order[writes++] = block;
     if (locked && !unlocked) {
         return;
@@ -108,13 +110,15 @@ void t55xx_radio_write_here(uint8_t block, uint32_t word) {
     t55xx_radio_write(block, word);
 }
 
-/* Login and write in one frame. */
+/* Login and write in one frame. A frame with the wrong key is ignored, even
+ * after an earlier login: the chip compares the key in every frame. */
 void t55xx_radio_write_auth(uint8_t block, uint32_t key, uint32_t word) {
     assert(field_on);
     order[writes++] = 9;
-    if (locked && !unlocked && key == password) {
-        unlocked = true;
+    if (locked && key != password) {
+        return;
     }
+    unlocked = true;
     t55xx_radio_write(block, word);
 }
 
@@ -304,7 +308,9 @@ int main(void) {
     assert(lf_t55xx_command(request, 24, output, &length) == STATUS_LF_TAG_OK);
     assert(memory[7] == 0 && (memory[0] & T5577_PWD) == 0);
     assert(output[3] == 2);
-    assert(order[writes - 2] == 7 && order[writes - 1] == 0);
+    /* Login frame, block 7, login frame with the new key, block 0. */
+    assert(order[writes - 4] == 9 && order[writes - 3] == 7);
+    assert(order[writes - 2] == 9 && order[writes - 1] == 0);
 
     /* The factory key is tried when the caller supplies nothing. */
     fresh();
@@ -327,7 +333,7 @@ int main(void) {
     request[1] = 2;
     assert(lf_t55xx_command(request, 28, output, &length) == STATUS_LF_TAG_OK);
     assert(memory[7] == 0xdeadbeef && (memory[0] & T5577_PWD) != 0);
-    assert(output[3] == 2 && locked && unlocked);
+    assert(output[3] == 2 && locked);
     /* The new key opens the tag afterwards. */
     locked = true;
     unlocked = false;

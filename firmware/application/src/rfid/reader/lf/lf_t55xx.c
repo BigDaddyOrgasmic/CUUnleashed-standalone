@@ -347,10 +347,13 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
     }
     /* Block 7 lands before the configuration, so a tag that ends up protected
-     * already carries the key that reopens it. */
+     * already carries the key that reopens it. The chip switches to the new key
+     * immediately, so every later frame has to carry that one. */
+    uint32_t frame_key = active_key;
     if (password_readable && existing_password != wanted_password) {
         if (locked_mode) {
-            t55xx_radio_write_auth(7, active_key, wanted_password);
+            t55xx_radio_write_auth(7, frame_key, wanted_password);
+            frame_key = wanted_password;
         } else {
             t55xx_radio_write_here(7, wanted_password);
         }
@@ -359,7 +362,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
      * the old configuration. Never repeat a write after an uncertain result. */
     if (desired[0] != demod.configuration) {
         if (locked_mode) {
-            t55xx_radio_write_auth(0, active_key, desired[0]);
+            t55xx_radio_write_auth(0, frame_key, desired[0]);
         } else {
             t55xx_radio_write_here(0, desired[0]);
         }
