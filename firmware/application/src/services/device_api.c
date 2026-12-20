@@ -16,13 +16,18 @@ static api_response_t device_info(uint8_t *output, size_t capacity) {
     int n = snprintf((char *)output, capacity,
         "{\"version\":\"%s\",\"git\":\"%s\",\"chip\":\"%08lx%08lx\","
         "\"battery_mv\":%u,\"battery_percent\":%u,\"reader\":%s,\"active_slot\":%u,"
-        "\"busy\":%s,\"settings\":{\"animation\":%u,\"press_a\":%u,\"press_b\":%u,"
+        "\"busy\":%s,\"dev\":%s,\"settings\":{\"animation\":%u,\"press_a\":%u,\"press_b\":%u,"
         "\"long_a\":%u,\"long_b\":%u,\"sleep\":%lu,\"long_ms\":%u,\"pairing\":%s}}",
         APP_FW_SEMVER, GIT_VERSION,
         (unsigned long)NRF_FICR->DEVICEID[1], (unsigned long)NRF_FICR->DEVICEID[0],
         batt_lvl_in_milli_volts, percentage_batt_lvl,
         get_device_mode() == DEVICE_MODE_READER ? "true" : "false",
         tag_emulation_get_slot(), web_session_active() ? "true" : "false",
+#ifdef PROJECT_CU_DEV
+        "true",
+#else
+        "false",
+#endif
         settings_get_animation_config(), settings_get_button_press_config('A'),
         settings_get_button_press_config('B'), settings_get_long_button_press_config('A'),
         settings_get_long_button_press_config('B'),

@@ -399,3 +399,13 @@ int main(void){
 }
 
 uint16_t desfire_reader_command(uint16_t n,const uint8_t *p,uint8_t *out,uint16_t *len) { (void)n;(void)p;(void)out;*len=0;return 0x69; }
+
+/* Dev hooks are compiled into control.c behind PROJECT_CU_DEV; this fixture
+ * defines it so the whitelist and sim route are covered on the host. */
+static unsigned dev_ticks, dev_logs;
+void dev_cmd_tick(void) { dev_ticks++; }
+void dev_cmd_log(uint8_t category, uint16_t code) { (void)category; (void)code; dev_logs++; }
+bool dev_cmd_expired(void) { return false; }
+bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length) {
+    (void)cmd; (void)status; (void)output; (void)capacity; (void)length; return false;
+}

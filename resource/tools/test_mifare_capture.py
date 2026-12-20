@@ -30,7 +30,7 @@ extern uint32_t SystemCoreClock;
         rfid = ROOT / 'firmware/application/src/rfid'
         subprocess.run([
             'cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
-            '-Wno-unused-parameter', '-fsanitize=address,undefined',
+            '-Wno-unused-parameter', '-DPROJECT_CU_DEV', '-fsanitize=address,undefined',
             '-I', str(path), '-I', str(HF), '-I', str(rfid), '-I', str(ROOT / 'firmware/application/src/bsp'), '-I', str(ROOT / 'firmware/application/src'),
             str(path / 'test.c'), str(rfid / 'hex_utils.c'),
             str(rfid / 'parity.c'), str(HF / 'mf1_capture_stats.c'), '-o', str(path / 'test'),

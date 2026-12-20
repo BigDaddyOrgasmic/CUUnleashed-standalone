@@ -52,6 +52,10 @@ When merging a newer upstream tag, re-apply each row instead of taking upstream'
 - `firmware/application/Makefile` adds the `CU_DEV` define.
 - `dev` adds the `--dev` build/flash switch.
 - `resource/tools/native_test.py` takes include paths.
+- `resource/tools/tests/web_api.c` defines `PROJECT_CU_DEV` and stubs the dev hooks.
+- `resource/tools/tests/mifare_session.c` stubs the dev dispatcher hooks.
+- `resource/tools/tests/transport_lifecycle.c` extracts `auto_response_data` for the fault hook.
+- `resource/tools/test_mifare_capture.py` compiles its fixtures with `PROJECT_CU_DEV`.
 - `software/README.md` links the MCP usage doc.
 - `UPSTREAM.md` carries these rows.
 - `docs/releases.md` points the app links at the public Pages site.

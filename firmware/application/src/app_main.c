@@ -56,6 +56,9 @@ NRF_LOG_MODULE_REGISTER();
 #include "settings.h"
 #include "wake_boot.h"
 #include "utils/hfclk.h"
+#ifdef PROJECT_CU_DEV
+#include "dev/dev_cmd.h"
+#endif
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
 #include "rc522.h"
@@ -1132,6 +1135,10 @@ int main(void) {
     usb_start_when_ready();
 
     bsp_wdt_init();
+#ifdef PROJECT_CU_DEV
+    /* Clear the dev log, fault and sim state before the loop can use them. */
+    dev_cmd_init();
+#endif
     // Enter main loop.
     NRF_LOG_INFO("Chameleon working");
     while (1) {

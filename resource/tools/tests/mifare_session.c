@@ -5,8 +5,20 @@
 #include "app_status.h"
 #include "data_cmd.h"
 #include "net/ble_api.h"
+#include "nfca_commands.h"
 #include "mf1_capture_stats.h"
 #include "nrf.h"
+
+/* Dev dispatcher hooks live behind PROJECT_CU_DEV; declared locally so this
+ * fixture keeps its compact data_frame_tx_t instead of the real header. */
+void dev_cmd_fault_before(uint16_t cmd);
+bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length);
+
+void dev_cmd_fault_before(uint16_t cmd) { (void)cmd; }
+bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length) {
+    (void)cmd; (void)status; (void)output; (void)capacity; (void)length;
+    return false;
+}
 
 test_dwt_t test_dwt;
 test_debug_t test_debug;

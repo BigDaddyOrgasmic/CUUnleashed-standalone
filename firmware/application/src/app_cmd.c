@@ -18,6 +18,9 @@
 #include "services/control.h"
 #include "services/slot_api.h"
 #include "net/ble_api.h"
+#ifdef PROJECT_CU_DEV
+#include "dev/dev_cmd.h"
+#endif
 #if defined(PROJECT_CHAMELEON_ULTRA)
 #include "bsp_wdt.h"
 #include "lf_reader_generic.h"
@@ -3280,6 +3283,15 @@ static data_frame_tx_t *cmd_processor_hf14a_4_debug_counters(uint16_t cmd, uint1
 #endif
 static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_WEB_API,                      NULL,                        NULL,                                        NULL                   },
+#ifdef PROJECT_CU_DEV
+    {    DATA_CMD_DEV_FAULT,                    NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_LOG,                      NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_BLE_LIMIT,                NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_SIM,                      NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_STATS,                    NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_ECHO,                     NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_BUTTON,                   NULL,                        dev_cmd_handle,                              NULL                   },
+#endif
     {    DATA_CMD_GET_APP_VERSION,              NULL,                        cmd_processor_get_app_version,               NULL                   },
     {    DATA_CMD_CHANGE_DEVICE_MODE,           NULL,                        cmd_processor_change_device_mode,            NULL                   },
     {    DATA_CMD_GET_DEVICE_MODE,              NULL,                        cmd_processor_get_device_mode,               NULL                   },
@@ -3516,6 +3528,9 @@ data_frame_tx_t *cmd_processor_get_device_capabilities(uint16_t cmd, uint16_t st
  * @param resp data
  */
 static void auto_response_data(data_frame_tx_t *resp) {
+#ifdef PROJECT_CU_DEV
+    if (!dev_cmd_fault_mutate(resp)) return;
+#endif
     if (data_frame_source() == DATA_SOURCE_USB) usb_cdc_request_end();
     if (!data_frame_reply_valid()) return;
     if (data_frame_source() == DATA_SOURCE_USB && is_usb_working()) {
@@ -3565,6 +3580,15 @@ void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint
         auto_response_data(data_frame_make(cmd, result, size, output));
         return;
     }
+#ifdef PROJECT_CU_DEV
+    dev_cmd_fault_before(cmd);
+    uint16_t sim_status, sim_length = 0;
+    uint8_t sim_body[NFCA_COMMAND_OUTPUT_BYTES];
+    if (dev_cmd_sim(cmd, &sim_status, sim_body, sizeof(sim_body), &sim_length)) {
+        auto_response_data(data_frame_make(cmd, sim_status, sim_length, sim_body));
+        return;
+    }
+#endif
     if (ble_slave_rf_only() && !rf_only_command_allowed(cmd)) {
         auto_response_data(data_frame_make(cmd, STATUS_BUSY, 0, NULL));
         return;

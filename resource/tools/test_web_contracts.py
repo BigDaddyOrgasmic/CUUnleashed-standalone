@@ -252,7 +252,7 @@ bool is_slot_enabled(uint8_t,tag_sense_type_t);
             binary=directory/'api'
             subprocess.run(['cc','-std=c11','-Wall','-Werror','-Wno-unused-parameter','-fsanitize=address,undefined',
                 '-DEXPECTED_RESOURCE_ORIGIN="' + origin + '"',
-                '-DGIT_VERSION="host-test"','-I',str(directory),'-I',str(NET),'-I',str(SERVICES),
+                '-DGIT_VERSION="host-test"','-DPROJECT_CU_DEV','-I',str(directory),'-I',str(NET),'-I',str(SERVICES),
                 '-I',str(ROOT/'firmware/application/src'),'-I',str(ROOT/'firmware/application/src/rfid/reader/hf'),
                 '-I',str(ROOT/'firmware/application/src/rfid'),'-I',str(ROOT/'firmware/application/src/utils'),'-I',str(ROOT/'firmware/common'),
                 str(ROOT/'resource/tools/tests/web_api.c'),str(NET/'api.c'),str(SERVICES/'control.c'),str(NET/'ble_api.c'),str(NET/'http.c'),

@@ -43,6 +43,9 @@ void web_session_end(void) {
         end_after_tearoff = true;
         return;
     }
+#ifdef PROJECT_CU_DEV
+    dev_cmd_log(2, 0);
+#endif
     classic_job_reset();
     nfca_session_close();
     mf1_darkside_reset();
@@ -62,11 +65,17 @@ bool api_source_supported(api_source_t source) {
 }
 
 void web_session_poll(void) {
+#ifdef PROJECT_CU_DEV
+    dev_cmd_tick();
+#endif
     unsigned disconnected = atomic_exchange(&disconnected_sources, 0);
     if (session && (disconnected & (1u << session_source))) web_session_end();
     if (end_after_tearoff && !web_tearoff_active()) web_session_end();
 #ifdef PROJECT_CU_DEV
-    if (session && dev_cmd_expired()) web_session_end();
+    if (session && dev_cmd_expired()) {
+        dev_cmd_log(3, 0);
+        web_session_end();
+    }
 #endif
     if (session && app_timer_cnt_diff_compute(app_timer_cnt_get(), renewed) >= APP_TIMER_TICKS(30000)) {
         web_session_end();
@@ -89,7 +98,12 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     if (!api_source_supported(source)) return result(400, 0);
     bool read_only = operation <= API_UNKNOWN_READ;
     web_session_poll();
-    if (session && session_source != source && !read_only) return result(409, 0);
+    if (session && session_source != source && !read_only) {
+#ifdef PROJECT_CU_DEV
+        dev_cmd_log(4, (uint8_t)operation);
+#endif
+        return result(409, 0);
+    }
     if ((web_update_entering() || ble_slave_rf_only()) && !read_only) return result(409, 0);
     if (!read_only && (usb_cdc_tearoff_running() || hf_sniff_active())) return result(409, 0);
     switch (operation) {
@@ -116,6 +130,9 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
         renewed = app_timer_cnt_get();
         web_slots_reset();
         if (reader_session && previous_mode != DEVICE_MODE_READER) reader_mode_enter();
+#ifdef PROJECT_CU_DEV
+        dev_cmd_log(1, (uint8_t)operation);
+#endif
         int n = snprintf((char *)output, capacity, "{\"session\":%lu}", (unsigned long)session);
         return (api_response_t){200, "application/json", (size_t)n};
     }
@@ -207,8 +224,25 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     case DATA_CMD_PAC_SCAN:
     case DATA_CMD_VIKING_SCAN:
     case DATA_CMD_JABLOTRON_SCAN: break;
+#ifdef PROJECT_CU_DEV
+    case DATA_CMD_DEV_FAULT:
+    case DATA_CMD_DEV_LOG:
+    case DATA_CMD_DEV_BLE_LIMIT:
+    case DATA_CMD_DEV_SIM:
+    case DATA_CMD_DEV_STATS:
+    case DATA_CMD_DEV_ECHO:
+    case DATA_CMD_DEV_BUTTON: break;
+#endif
     default: return result(404, 0);
     }
+#ifdef PROJECT_CU_DEV
+    uint16_t sim_status, sim_length = 0;
+    if (dev_cmd_sim(command, &sim_status, output + 2, capacity - 2, &sim_length)) {
+        output[0] = sim_status >> 8; output[1] = sim_status;
+        renewed = app_timer_cnt_get();
+        return result(200, sim_length + 2);
+    }
+#endif
     if (command != DATA_CMD_MF1_DARKSIDE_STEP && command != DATA_CMD_MF1_CHECK_KEYS_ON_BLOCK &&
         command != DATA_CMD_MF1_CAPTURE_SESSION) mf1_darkside_reset();
     renewed = app_timer_cnt_get();
