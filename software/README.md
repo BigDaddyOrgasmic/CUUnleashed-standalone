@@ -1,7 +1,8 @@
 # Chameleon Unleashed tools
 
 Use the [Rust CLI](rust/README.md) for native device commands or the
-[USB or Bluetooth web interface](web/README.md) on Ultra.
+[USB or Bluetooth web interface](web/README.md) on Ultra. Agents drive the same
+service through the [MCP harness](mcp/README.md).
 
 The original Python client remains available; its environment is managed with
 [uv](https://docs.astral.sh/uv/).
