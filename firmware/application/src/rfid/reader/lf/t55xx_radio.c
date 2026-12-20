@@ -194,8 +194,8 @@ bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
                 continue;
             }
             t55xx_demod_t found;
-            if (t55xx_detect_samples(samples, sample_count, &found, bsp_wdt_feed) &&
-                ((found.configuration >> 18) & 7) == order[i]) {
+            if (t55xx_detect_samples_rate(samples, sample_count, &found, bsp_wdt_feed,
+                    order[i]) && ((found.configuration >> 18) & 7) == order[i]) {
                 sdebug[7]++;
                 *demod = found;
                 return true;

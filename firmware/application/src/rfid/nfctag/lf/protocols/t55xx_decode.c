@@ -153,8 +153,8 @@ static bool signal_limits(const uint16_t *samples, size_t count, t55xx_demod_t *
     return maximum - minimum >= 512;
 }
 
-bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
-    void (*keepalive)(void)) {
+static bool detect_internal(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
+    void (*keepalive)(void), int only_rate) {
     t55xx_demod_t limits = {0};
     t55xx_demod_t phase_limits = {0};
     if (!samples || !demod || !signal_limits(samples, count, &limits, false)) {
@@ -162,6 +162,9 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
     }
     signal_limits(samples, count, &phase_limits, true);
     for (unsigned rate = 0; rate < sizeof(clocks) / sizeof(clocks[0]); rate++) {
+        if (only_rate >= 0 && rate_order[rate] != (unsigned)only_rate) {
+            continue;
+        }
         for (unsigned shape = 0; shape < 2; shape++) {
         for (unsigned modulation = 0; modulation < sizeof(modulations); modulation++) {
             t55xx_demod_t best = {0};
@@ -242,6 +245,17 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
         }
     }
     return false;
+}
+
+bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
+    void (*keepalive)(void)) {
+    return detect_internal(samples, count, demod, keepalive, -1);
+}
+
+/* Same search limited to one rate, for a caller that just transmitted at it. */
+bool t55xx_detect_samples_rate(const uint16_t *samples, size_t count, t55xx_demod_t *demod,
+    void (*keepalive)(void), uint8_t rate) {
+    return detect_internal(samples, count, demod, keepalive, rate & 7);
 }
 
 bool t55xx_read_samples(const uint16_t *samples, size_t count,
