@@ -231,6 +231,22 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     bool detected = snapshot(output, &demod);
     *length = LF_T55XX_SNAPSHOT_BYTES;
     if (operation == 0) {
+        /* A scan reports what it can see. A protected tag answers nothing but
+         * its broadcast until a key lands, so try the factory candidates when
+         * the password switch asked for it. */
+        if (!detected && (flags & LF_T55XX_FLAG_SET_PASSWORD) &&
+            (demod.configuration & T5577_PWD)) {
+            uint32_t probe_key = 0;
+            if (unlock(old_keys, old_count, &demod, &probe_key)) {
+                t55xx_radio_begin();
+                bool opened = snapshot_in(output, &demod, true, probe_key);
+                t55xx_radio_end();
+                if (!opened) {
+                    memset(output, 0, LF_T55XX_SNAPSHOT_BYTES);
+                    output[0] = LF_T55XX_VERSION;
+                }
+            }
+        }
         return STATUS_LF_TAG_OK;
     }
     uint32_t active_key = 0;

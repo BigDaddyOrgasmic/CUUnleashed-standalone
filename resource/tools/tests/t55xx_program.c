@@ -349,6 +349,16 @@ int main(void) {
     request[15] = 0;
 
     (void)protect;
+    /* A scan opens a protected tag only when the switch asked for it. */
+    fresh();
+    protect(0x20206666);
+    uint8_t scan[7] = {2, 0, 0, 0, 0, 0, 0};
+    assert(lf_t55xx_command(scan, 7, output, &length) == STATUS_LF_TAG_OK);
+    assert(output[1] == 0);
+    scan[2] = LF_T55XX_FLAG_SET_PASSWORD;
+    assert(lf_t55xx_command(scan, 7, output, &length) == STATUS_LF_TAG_OK);
+    assert(output[1] == 1 && (output[2] & 7) == 7);
+
     /* Operation 3 reports the radio counters instead of a snapshot. */
     uint8_t probe[7] = {2, 3, 0, 0, 0, 0, 0};
     assert(lf_t55xx_command(probe, 7, output, &length) == STATUS_LF_TAG_OK);
