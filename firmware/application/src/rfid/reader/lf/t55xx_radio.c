@@ -67,7 +67,15 @@ static void send_bits(uint32_t value, unsigned bits) {
 static void exchange_timeslot(void) {
     gap(START_GAP_US);
     send_bits(T5577_OPCODE_PAGE0, 2);
-    send_bit(transfer.password);
+    /* A password command carries the 32-bit password straight after the
+     * opcode, then a 0 lock bit and the address (lf_t55xx_data.c:49). */
+    if (transfer.password) {
+        send_bits(transfer.word, 32);
+        send_bit(false);
+        send_bits(7, 3);
+        return;
+    }
+    send_bit(transfer.write);
     if (transfer.write) {
         send_bits(transfer.word, 32);
     }
