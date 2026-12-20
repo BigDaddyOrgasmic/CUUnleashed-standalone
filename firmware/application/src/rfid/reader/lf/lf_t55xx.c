@@ -218,7 +218,8 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         return STATUS_LF_TAG_OK;
     }
     if (operation == 4) {
-        /* Page 1 holds the lock bits and the trace word; bench diagnosis. */
+        /* Page 1 blocks 1 and 2 are the Atmel trace words. Block 0 there is a
+         * mirror of the page-0 configuration, so it tells nothing new. */
         if (size != 7) {
             return STATUS_PAR_ERR;
         }
@@ -226,7 +227,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         snapshot(output, &page_demod);
         for (unsigned i = 0; i < 2; i++) {
             uint32_t word = 0;
-            t55xx_radio_read_page(1, (uint8_t)i, &page_demod, &word);
+            t55xx_radio_read_page(1, (uint8_t)(i + 1), &page_demod, &word);
             num_to_bytes(word, 4, output + i * 4);
         }
         *length = 8;
