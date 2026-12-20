@@ -114,6 +114,11 @@ void t55xx_radio_write(uint8_t block, uint32_t word) {
 }
 
 /* The field is already on; the fake never power-cycles on its own. */
+void t55xx_radio_write_page(uint8_t page, uint8_t block, uint32_t word) {
+    (void)page;
+    t55xx_radio_write(block, word);
+}
+
 void t55xx_radio_write_here(uint8_t block, uint32_t word) {
     assert(field_on);
     t55xx_radio_write(block, word);
@@ -373,6 +378,11 @@ int main(void) {
     scan[2] = LF_T55XX_FLAG_SET_PASSWORD;
     assert(lf_t55xx_command(scan, 7, output, &length) == STATUS_LF_TAG_OK);
     assert(output[1] == 1 && (output[2] & 7) == 7);
+
+    /* Operation 5 clears the page-1 lock word. */
+    uint8_t unlock[7] = {2, 5, 0, 0, 0, 0, 0};
+    assert(lf_t55xx_command(unlock, 7, output, &length) == STATUS_LF_TAG_OK);
+    assert(length == 0);
 
     /* Operation 4 reports the page-1 lock word. */
     lock_bits = 0x0000ff00;

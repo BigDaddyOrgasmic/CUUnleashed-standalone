@@ -295,6 +295,20 @@ void t55xx_radio_write_here(uint8_t block, uint32_t word) {
     bsp_delay_ms(PROGRAM_SETTLE_MS);
 }
 
+/* Page-1 write, used to clear lock bits. */
+void t55xx_radio_write_page(uint8_t page, uint8_t block, uint32_t word) {
+    transfer.block = block;
+    transfer.page = page;
+    transfer.word = word;
+    transfer.write = true;
+    transfer.password = false;
+    start_lf_125khz_radio();
+    bsp_delay_ms(FIELD_SETTLE_MS);
+    request_timeslot(40000, exchange_timeslot);
+    bsp_delay_ms(PROGRAM_SETTLE_MS);
+    stop_lf_125khz_radio();
+}
+
 void t55xx_radio_write(uint8_t block, uint32_t word) {
     t55xx_radio_begin();
     t55xx_radio_write_here(block, word);
