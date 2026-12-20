@@ -17,7 +17,9 @@
  * a new timeslot. Recording them reconstructs the exact bit stream. */
 #define START_GAP_US 240
 #define ZERO_CYCLES_US 192
-#define ONE_CYCLES_US 432
+#define START_GAP_TC 30
+#define ZERO_TC 24
+#define ONE_TC 54
 
 #define CAPTURE_SAMPLES RF_LF_CAPTURE_SAMPLES
 
@@ -34,23 +36,20 @@ nrfx_pwm_t m_pwm;
 static nrf_saadc_value_t adc_values[64];
 static volatile uint32_t timer_time;
 
+static uint8_t clock_rate = 64;
+
 void bsp_delay_us(uint32_t us) {
-    switch (us) {
-        case START_GAP_US:
-            in_frame = true;
-            frame_bits = 0;
-            frames++;
-            break;
-        case ONE_CYCLES_US:
-            assert(in_frame && frame_bits < sizeof(frame));
-            frame[frame_bits++] = 1;
-            break;
-        case ZERO_CYCLES_US:
-            assert(in_frame && frame_bits < sizeof(frame));
-            frame[frame_bits++] = 0;
-            break;
-        default:
-            break;
+    uint32_t tc = 512u / clock_rate;
+    if (us == START_GAP_TC * tc) {
+        in_frame = true;
+        frame_bits = 0;
+        frames++;
+    } else if (us == ONE_TC * tc) {
+        assert(in_frame && frame_bits < sizeof(frame));
+        frame[frame_bits++] = 1;
+    } else if (us == ZERO_TC * tc) {
+        assert(in_frame && frame_bits < sizeof(frame));
+        frame[frame_bits++] = 0;
     }
 }
 
@@ -106,6 +105,14 @@ void lf_125khz_radio_saadc_enable(lf_adc_callback_t cb) {
 }
 
 void lf_125khz_radio_saadc_disable(void) {}
+
+/* The real timing function lives in t55xx_radio.c; keep the expected rate in
+ * step with it so the recorded bits are classified at the right scale. */
+static void use_clock(uint8_t index) {
+    static const uint8_t rates[] = {128, 64, 32, 40, 50, 64, 100, 128};
+    clock_rate = rates[index & 7];
+    t55xx_radio_set_clock(index);
+}
 
 void request_timeslot(uint32_t time_us, timeslot_callback_t callback) {
     (void)time_us;
@@ -230,6 +237,12 @@ int main(void) {
     t55xx_radio_write_auth(7, 0x12345678u, 0xA5A5A5A5u);
     assert(capture_arms == 3);
     expect_last_auth_write(0x12345678u, 0xA5A5A5A5u, 7);
+
+    /* At RF/32 every frame stretch must double, or the tag decodes nothing. */
+    use_clock(2);
+    t55xx_radio_write(1, 0xA5A5A5A5u);
+    expect_last_frame(0xA5A5A5A5u, true, 1, false);
+    use_clock(1);
 
     return 0;
 }

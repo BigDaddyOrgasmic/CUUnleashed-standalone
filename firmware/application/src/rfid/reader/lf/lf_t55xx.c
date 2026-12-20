@@ -25,6 +25,7 @@ static bool snapshot_in(uint8_t *output, t55xx_demod_t *demod, bool locked,
     if (!(locked ? t55xx_radio_detect_auth(password, demod) : t55xx_radio_detect(demod))) {
         return false;
     }
+    t55xx_radio_set_clock((demod->configuration >> 16) & 7);
     uint32_t confirmation;
     bool read_0 = locked ? t55xx_radio_read_auth(0, password, demod, &confirmation)
                          : t55xx_radio_read(0, demod, &confirmation);
@@ -335,6 +336,8 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     } else {
         desired[0] = (desired[0] & ~preserved) | (demod.configuration & preserved);
     }
+    /* Until the new configuration lands the tag still speaks its old rate. */
+    t55xx_radio_set_clock(blank_mode ? ((desired[0] >> 16) & 7) : ((demod.configuration >> 16) & 7));
     if (set_password) {
         desired[0] |= T5577_PWD;
     } else {
@@ -394,6 +397,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         if (snapshot(fresh_output, &fresh)) {
             demod = fresh;
         }
+        t55xx_radio_set_clock((desired[0] >> 16) & 7);
         config_written = true;
     }
     for (uint8_t block = 1; block < count; block++) {
@@ -428,6 +432,7 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     if (!config_written && desired[0] != demod.configuration) {
         write_block(0, locked_mode, frame_key, desired[0]);
     }
+    t55xx_radio_set_clock((desired[0] >> 16) & 7);
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
     bool complete = false;
     for (unsigned attempt = 0; attempt < 2 && !complete; attempt++) {

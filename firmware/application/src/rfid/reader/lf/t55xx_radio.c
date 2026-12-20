@@ -15,10 +15,14 @@
 #define CAPTURE_TIMEOUT_MS 130
 #define FIELD_SETTLE_MS 75
 #define PROGRAM_SETTLE_MS 12
-#define START_GAP_US 240
-#define WRITE_GAP_US 72
-#define ZERO_CYCLES_US 192
-#define ONE_CYCLES_US 432
+/* Frame timing is expressed in field clocks (Tc); one Tc is 8 us at RF/64 and
+ * scales with the tag's own rate, which is what the ATA5577C specifies. */
+#define START_GAP_TC 30
+#define WRITE_GAP_TC 9
+#define ZERO_TC 24
+#define ONE_TC 54
+
+static uint8_t frame_clock = 64;
 
 static uint16_t *samples;
 static volatile size_t sample_count;
@@ -56,9 +60,14 @@ static void gap(unsigned microseconds) {
     start_lf_125khz_radio();
 }
 
+static unsigned tc_us(void) {
+    /* Tc = 512 us / rate, exactly 8 us at RF/64. */
+    return 512u / (frame_clock ? frame_clock : 64u);
+}
+
 static void send_bit(bool bit) {
-    bsp_delay_us(bit ? ONE_CYCLES_US : ZERO_CYCLES_US);
-    gap(WRITE_GAP_US);
+    bsp_delay_us((bit ? ONE_TC : ZERO_TC) * tc_us());
+    gap(WRITE_GAP_TC * tc_us());
 }
 
 static void send_bits(uint32_t value, unsigned bits) {
@@ -68,7 +77,7 @@ static void send_bits(uint32_t value, unsigned bits) {
 }
 
 static void exchange_timeslot(void) {
-    gap(START_GAP_US);
+    gap(START_GAP_TC * tc_us());
     send_bits(transfer.page ? T5577_OPCODE_PAGE1 : T5577_OPCODE_PAGE0, 2);
     if (transfer.password) {
         /* A password command carries the 32-bit password straight after the
@@ -164,6 +173,12 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
 }
 
 static uint32_t sdebug[6];
+
+/* The downlink must run at the tag's rate or nothing decodes. */
+void t55xx_radio_set_clock(uint8_t clock) {
+    static const uint8_t rates[] = {128, 64, 32, 40, 50, 64, 100, 128};
+    frame_clock = rates[clock & 7];
+}
 
 void t55xx_radio_debug(uint32_t *out) {
     memcpy(out, sdebug, sizeof(sdebug));
