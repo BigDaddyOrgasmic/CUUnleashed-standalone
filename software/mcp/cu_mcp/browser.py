@@ -80,7 +80,8 @@ class Browser:
         self.profile.mkdir(parents=True, exist_ok=True)
         active = self.profile / "DevToolsActivePort"
         active.unlink(missing_ok=True)
-        headless = os.environ.get("CU_MCP_HEADED", "").strip().lower() not in ("1", "true", "yes", "on")
+        headed = os.environ.get("CU_MCP_HEADED", "").strip().lower()
+        headless = headed not in ("1", "true", "yes", "on")
         extra = ["--headless=new"] if headless else []
         if os.geteuid() == 0:
             extra.append("--no-sandbox")

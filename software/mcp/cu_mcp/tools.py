@@ -64,7 +64,8 @@ async def _api(ctx: Context, operation: int, argument: int = 0, body: bytes = b"
     except ApiError as exc:
         raise _refused(exc) from exc
     except DeviceTimeout as exc:
-        raise ToolError("device timed out — check the cable power or an injected dev_fault") from exc
+        raise ToolError(
+            "device timed out — check the cable power or an injected dev_fault") from exc
 
 
 async def _command(ctx: Context, cmd: int, payload: bytes = b"", timeout: float = 15.0):
@@ -317,7 +318,8 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
             raise _device_error(exc) from exc
         idle = None
         if ctx.device.lease:
-            idle = max(0.0, ctx.settings.idle_disconnect_s - (time.monotonic() - ctx.device.last_call))
+            elapsed = time.monotonic() - ctx.device.last_call
+            idle = max(0.0, ctx.settings.idle_disconnect_s - elapsed)
         link = getattr(ctx.device.backend, "link", None)
         return {
             **info,
@@ -397,7 +399,8 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
         op: Operation,
         argument: Annotated[int, Field(ge=0, le=0xFFFF, description="BE16 argument")] = 0,
         body_b64: Annotated[str, Field(description="base64 request body")] = "",
-        lease: Annotated[int | None, Field(description="override lease; 0 outside a session")] = None,
+        lease: Annotated[
+            int | None, Field(description="override lease; 0 outside a session")] = None,
         timeout_s: Annotated[float, Field(gt=0, description="reply timeout")] = 5.0,
     ) -> dict:
         """Raw web-service operation over the 1090 envelope."""
@@ -555,7 +558,8 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
     @server.tool(annotations=RO, structured_output=True)
     @guard(ctx.settings)
     async def hf_search(
-        family: Annotated[Literal["auto", "a", "b", "v"], Field(description="a, b, v or auto")] = "auto",
+        family: Annotated[
+            Literal["auto", "a", "b", "v"], Field(description="a, b, v or auto")] = "auto",
         timeout_s: Annotated[float, Field(gt=0, le=60, description="per-command timeout")] = 8.0,
     ) -> dict:
         """Scan for an HF tag; leaves the reader session open."""
@@ -564,7 +568,8 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
     @server.tool(annotations=RO, structured_output=True)
     @guard(ctx.settings)
     async def lf_search(
-        family: Annotated[Literal["auto", *LF], Field(description="a lucid family or auto")] = "auto",
+        family: Annotated[
+            Literal["auto", *LF], Field(description="a lucid family or auto")] = "auto",
         timeout_s: Annotated[float, Field(gt=0, le=60, description="per-command timeout")] = 8.0,
     ) -> dict:
         """Scan for an LF tag; leaves the reader session open."""
@@ -573,7 +578,8 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
     @server.tool(annotations=RO, structured_output=True)
     @guard(ctx.settings)
     async def tag_detect(
-        timeout_ms: Annotated[int, Field(ge=50, le=30000, description="per-command timeout")] = 2000,
+        timeout_ms: Annotated[
+            int, Field(ge=50, le=30000, description="per-command timeout")] = 2000,
     ) -> dict:
         """Sweep both bands and classify what answered."""
         await _reader_ready(ctx)
@@ -772,7 +778,8 @@ def _register_dev(server: MCPServer, ctx: Context) -> None:
     async def dev_fault(
         delay_ms: Annotated[int, Field(ge=0, le=255, description="reply delay in ms")] = 0,
         status: Annotated[int, Field(ge=0, le=255, description="reply status override")] = 0,
-        drop: Annotated[int, Field(ge=0, le=255, description="replies to drop, this one included")] = 0,
+        drop: Annotated[
+            int, Field(ge=0, le=255, description="replies to drop, this one included")] = 0,
         target: Annotated[int, Field(ge=0, le=0xFFFF, description="only this command; 0 all")] = 0,
         expire_ms: Annotated[int, Field(ge=0, le=0xFFFF, description="expiry; 0 never")] = 0,
     ) -> dict:
@@ -923,7 +930,8 @@ def _register_web(server: MCPServer, ctx: Context) -> None:
     @server.tool(annotations=RO, structured_output=True)
     @guard(ctx.settings)
     async def web_screenshot(
-        path: Annotated[str | None, Field(description="PNG path under the cache when omitted")] = None,
+        path: Annotated[
+            str | None, Field(description="PNG path under the cache when omitted")] = None,
     ) -> dict:
         """Screenshot the page."""
         if ctx.browser is None:
