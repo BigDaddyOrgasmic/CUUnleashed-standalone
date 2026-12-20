@@ -60,9 +60,12 @@ static void gap(unsigned microseconds) {
     start_lf_125khz_radio();
 }
 
+/* Some parts take the frame timings unscaled, so the sweep tries both shapes. */
+static bool fixed_timing;
+
 static unsigned tc_us(void) {
     /* Tc = 512 us / rate, exactly 8 us at RF/64. */
-    return 512u / (frame_clock ? frame_clock : 64u);
+    return fixed_timing ? 8u : 512u / (frame_clock ? frame_clock : 64u);
 }
 
 static void send_bit(bool bit) {
@@ -183,22 +186,27 @@ bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
     sdebug[6]++;
     for (unsigned i = 0; i < sizeof(order); i++) {
         frame_clock = clocks[order[i]];
-        if (!read_capture(0)) {
-            continue;
-        }
-        t55xx_demod_t found;
-        if (t55xx_detect_samples(samples, sample_count, &found, bsp_wdt_feed) &&
-            ((found.configuration >> 18) & 7) == order[i]) {
-            sdebug[7]++;
-            *demod = found;
-            return true;
+        for (unsigned shape = 0; shape < 2; shape++) {
+            fixed_timing = shape != 0;
+            if (!read_capture(0)) {
+                continue;
+            }
+            t55xx_demod_t found;
+            if (t55xx_detect_samples(samples, sample_count, &found, bsp_wdt_feed) &&
+                ((found.configuration >> 18) & 7) == order[i]) {
+                sdebug[7]++;
+                *demod = found;
+                return true;
+            }
         }
     }
+    fixed_timing = false;
     return false;
 }
 
 /* The downlink must run at the tag's rate or nothing decodes. */
 void t55xx_radio_set_clock(uint8_t clock) {
+    fixed_timing = false;
     /* Same order as the decoder's clocks[]: the field is a plain index. */
     static const uint8_t rates[] = {8, 16, 32, 40, 50, 64, 100, 128};
     frame_clock = rates[clock & 7];
