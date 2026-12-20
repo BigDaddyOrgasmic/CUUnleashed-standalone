@@ -138,6 +138,7 @@ bool t55xx_detect_samples(const uint16_t *samples, size_t count, t55xx_demod_t *
 
 /* Password frames: opcode, 32-bit key, lock bit, 32-bit data on a write, address.
  * Plain frames: opcode, lock bit, 32-bit data on a write, address. */
+/* `lock` now only selects whether a data word follows; the bit itself is 0. */
 static unsigned expect_frame(uint8_t *out, uint32_t word, bool lock, uint8_t block,
     bool password) {
     unsigned at = 0;
@@ -149,7 +150,7 @@ static unsigned expect_frame(uint8_t *out, uint32_t word, bool lock, uint8_t blo
         }
         out[at++] = lock;
     } else {
-        out[at++] = lock;
+        out[at++] = 0;
         for (unsigned i = lock ? 32 : 0; i > 0; i--) {
             out[at++] = (word >> (i - 1)) & 1;
         }
@@ -168,7 +169,7 @@ static unsigned expect_auth_write(uint8_t *out, uint32_t key, uint32_t data, uin
     for (unsigned i = 32; i > 0; i--) {
         out[at++] = (key >> (i - 1)) & 1;
     }
-    out[at++] = 1;
+    out[at++] = 0;
     for (unsigned i = 32; i > 0; i--) {
         out[at++] = (data >> (i - 1)) & 1;
     }
