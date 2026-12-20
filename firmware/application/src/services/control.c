@@ -232,6 +232,7 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     case DATA_CMD_DEV_STATS:
     case DATA_CMD_DEV_ECHO:
     case DATA_CMD_DEV_BUTTON: break;
+    case DATA_CMD_DEV_MCP: break;
 #endif
     default: return result(404, 0);
     }

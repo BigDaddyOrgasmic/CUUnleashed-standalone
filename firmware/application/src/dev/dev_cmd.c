@@ -6,18 +6,31 @@
 #include "net/ble_api.h"
 #include "rfid/reader/hf/nfca_commands.h"
 
-/* Declared locally so the host test needs no nRF headers; the real symbols
- * come from the SDK at link time. */
+/* The SDK ships these as static inline; the host harness links real stubs
+ * instead, so only fall back to a plain declaration when the headers are
+ * not on the host include path. */
+#if defined(__has_include)
+#if __has_include("nrf_delay.h") && __has_include("nrf_power.h")
+#include "nrf_delay.h"
+#include "nrf_power.h"
+#define DEV_SDK_INLINE 1
+#endif
+#endif
+#ifndef DEV_SDK_INLINE
 void nrf_delay_ms(uint32_t ms);
 uint32_t nrf_power_resetreas_get(void);
+#endif
 void app_run_button_function(uint8_t index);
 
 #ifdef PROJECT_CU_DEV
 
-#define LOG_ENTRIES 48
+#define LOG_ENTRIES 24
 typedef struct { uint32_t uptime; uint8_t category; uint8_t code; uint16_t pad; } log_entry_t;
 
 static log_entry_t log_ring[LOG_ENTRIES];
+/* The drain buffer is static: dev_cmd_handle only ever runs from the main
+ * loop, and 386 bytes on the stack hurt more than in .bss here. */
+static uint8_t log_out[2 + LOG_ENTRIES * 8];
 static uint16_t log_head, log_count;
 static uint16_t now_ms;
 
@@ -163,8 +176,9 @@ data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, 
         out[19] = sim_family;
         return data_frame_make(cmd, STATUS_SUCCESS, sizeof(out), out);
     }
+    if (cmd == DATA_CMD_DEV_MCP) return data_frame_make(cmd, STATUS_NOT_IMPLEMENTED, 0, NULL);
     if (cmd == DATA_CMD_DEV_LOG) {
-        uint8_t out[2 + LOG_ENTRIES * 8];
+        uint8_t *out = log_out;
         out[0] = log_count >> 8; out[1] = log_count;
         uint16_t start = (log_head + LOG_ENTRIES - log_count) % LOG_ENTRIES;
         for (uint16_t i = 0; i < log_count; i++) {

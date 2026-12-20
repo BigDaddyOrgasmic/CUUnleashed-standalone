@@ -42,9 +42,9 @@ static void test_log_ring_wraps_and_clears(void) {
     data_frame_tx_t *log = dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
     assert(log != NULL);
     uint16_t count = (uint16_t)(tx_buffer[9] << 8 | tx_buffer[10]);
-    assert(count == 48);
+    assert(count == 24);
     /* Entry stride is 8 bytes (uptime BE32, category, code, pad); code sits at +5. */
-    uint8_t last = tx_buffer[9 + 2 + 47 * 8 + 5];
+    uint8_t last = tx_buffer[9 + 2 + 23 * 8 + 5];
     assert(last == 69);
     dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
     log = dev_cmd_handle(DATA_CMD_DEV_LOG, 0, 0, NULL);
@@ -112,6 +112,9 @@ static void test_limit_echo_button_stats(void) {
     data_frame_tx_t *stats = dev_cmd_handle(DATA_CMD_DEV_STATS, 0, 0, NULL);
     assert(stats != NULL && tx.length == 9 + 32 + 1);
     assert(tx_buffer[9] == 0 && tx_buffer[12] == 4);   // reset reason
+    /* 1510 exists in the map for Phase 7; until then it answers NOT_IMPLEMENTED. */
+    data_frame_tx_t *mcp = dev_cmd_handle(DATA_CMD_DEV_MCP, 0, 0, NULL);
+    assert(mcp != NULL && tx_buffer[5] == STATUS_NOT_IMPLEMENTED);
     puts("dev misc: ok");
 }
 

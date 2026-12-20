@@ -89,6 +89,7 @@ CLI prerequisites: Python, Git, Rust and a native linker.'''
             command.add_argument('target', nargs='?', choices=['firmware', 'cli'], default='firmware',
                                  help='Build firmware and CDN resources (default), or the native CLI')
         if name == 'flash':
+            command.add_argument('--port', help='Serial port of the device (default: auto)')
             command.add_argument('--full', action='store_true',
                                  help='Also flash the bootloader and SoftDevice')
             command.add_argument('--install-recovery', action='store_true',
@@ -172,6 +173,7 @@ CLI prerequisites: Python, Git, Rust and a native linker.'''
 
             run('cargo', 'run', '--manifest-path', ROOT / 'software/Cargo.toml',
                 '--locked', '--release', '-p', 'chameleon-cli', '--',
+                *(['--port', args.port] if args.port else []),
                 'flash', ROOT / 'firmware/objects' / package, '--yes', env=env)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'{error}\n')

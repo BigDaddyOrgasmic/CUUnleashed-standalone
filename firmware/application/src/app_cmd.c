@@ -3291,6 +3291,7 @@ static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_DEV_STATS,                    NULL,                        dev_cmd_handle,                              NULL                   },
     {    DATA_CMD_DEV_ECHO,                     NULL,                        dev_cmd_handle,                              NULL                   },
     {    DATA_CMD_DEV_BUTTON,                   NULL,                        dev_cmd_handle,                              NULL                   },
+    {    DATA_CMD_DEV_MCP,                      NULL,                        dev_cmd_handle,                              NULL                   },
 #endif
     {    DATA_CMD_GET_APP_VERSION,              NULL,                        cmd_processor_get_app_version,               NULL                   },
     {    DATA_CMD_CHANGE_DEVICE_MODE,           NULL,                        cmd_processor_change_device_mode,            NULL                   },
