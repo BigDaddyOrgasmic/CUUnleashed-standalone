@@ -16,6 +16,8 @@
 #include "usb_main.h"
 #include "mf1_darkside.h"
 #include "nfca_session.h"
+#include "nrf_power.h"
+#include "nrf_pwr_mgmt.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdatomic.h>
@@ -187,6 +189,7 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     case DATA_CMD_MF1_READ_SECTOR:
     case DATA_CMD_MF1_COLLECT_OBSERVATIONS:
     case DATA_CMD_MF1_CAPTURE_SESSION:
+    case DATA_CMD_ENTER_BOOTLOADER:
     case DATA_CMD_EM410X_SCAN:
     case DATA_CMD_LF_T55XX:
     case DATA_CMD_HIDPROX_SCAN:
@@ -202,6 +205,15 @@ api_response_t api_execute(api_source_t source, api_operation_t operation,
     uint16_t status, length = 0;
     if (command == DATA_CMD_MF1_BATCH) {
         status = classic_batch_request(body, size, output + 2, capacity - 2, &length);
+    } else if (command == DATA_CMD_ENTER_BOOTLOADER) {
+        /* The reset happens before a response can be framed; the caller only
+         * needs the device to come back as the bootloader. */
+        nfca_session_close();
+        hf_radio_release();
+        sd_power_gpregret_clr(0, 0xffffffff);
+        sd_power_gpregret_set(0, 0xb1);
+        nrf_pwr_mgmt_shutdown(NRF_PWR_MGMT_SHUTDOWN_GOTO_DFU);
+        status = STATUS_SUCCESS;
     } else if (command == DATA_CMD_DESFIRE_READER) {
         status = desfire_reader_command(size, body, output + 2, &length);
     } else if (hf_reader_supports(command)) {
