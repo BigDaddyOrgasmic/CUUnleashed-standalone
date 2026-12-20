@@ -172,7 +172,7 @@ void t55xx_radio_write_auth(uint8_t block, uint32_t password, uint32_t word) {
     bsp_delay_ms(PROGRAM_SETTLE_MS);
 }
 
-static uint32_t sdebug[6];
+static uint32_t sdebug[8];
 
 /* An uninitialised tag broadcasts no configuration (block 0 is not part of the
  * regular-read stream), so it can only be found by asking for block 0 at each
@@ -180,6 +180,7 @@ static uint32_t sdebug[6];
 bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
     static const uint8_t clocks[] = {8, 16, 32, 40, 50, 64, 100, 128};
     static const uint8_t order[] = {5, 2, 3, 4, 6, 7, 1, 0};
+    sdebug[6]++;
     for (unsigned i = 0; i < sizeof(order); i++) {
         frame_clock = clocks[order[i]];
         if (!read_capture(0)) {
@@ -188,6 +189,7 @@ bool t55xx_radio_detect_sweep(t55xx_demod_t *demod) {
         t55xx_demod_t found;
         if (t55xx_detect_samples(samples, sample_count, &found, bsp_wdt_feed) &&
             ((found.configuration >> 18) & 7) == order[i]) {
+            sdebug[7]++;
             *demod = found;
             return true;
         }
