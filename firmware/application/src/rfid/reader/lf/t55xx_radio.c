@@ -67,22 +67,25 @@ static void send_bits(uint32_t value, unsigned bits) {
 static void exchange_timeslot(void) {
     gap(START_GAP_US);
     send_bits(T5577_OPCODE_PAGE0, 2);
-    /* A password command carries the 32-bit password straight after the
-     * opcode, then a 0 lock bit and the address (lf_t55xx_data.c:49). */
     if (transfer.password) {
+        /* A password command carries the 32-bit password straight after the
+         * opcode, then a 0 lock bit and the address (lf_t55xx_data.c:49). */
         send_bits(transfer.word, 32);
         send_bit(false);
         send_bits(transfer.block, 3);
-        return;
+    } else {
+        send_bit(transfer.write);
+        if (transfer.write) {
+            send_bits(transfer.word, 32);
+        }
+        send_bits(transfer.block, 3);
     }
-    send_bit(transfer.write);
-    if (transfer.write) {
-        send_bits(transfer.word, 32);
-    }
-    send_bits(transfer.block, 3);
     if (!transfer.write) {
-        /* Start DMA at the same point after every command. Repeated 32-bit
-         * block replies alone cannot identify a word's rotational alignment. */
+        /* Every read arms the capture, password or not: a login that returns
+         * before this point leaves the caller waiting for samples that never
+         * come. Start DMA at the same point after every command. Repeated
+         * 32-bit block replies alone cannot identify a word's rotational
+         * alignment. */
         sample_count = 0;
         capture_active = true;
         lf_125khz_radio_saadc_enable(capture);
@@ -92,6 +95,7 @@ static void exchange_timeslot(void) {
 /* A command issued while the field is already on: password mode only lives
  * inside one field-on window, so logins and their reads must not power down. */
 static bool read_capture_here(uint8_t block) {
+    samples = rf_lf_workspace();
     transfer.block = block;
     transfer.write = false;
     transfer.password = false;
@@ -137,6 +141,7 @@ void t55xx_radio_password_here(uint32_t word) {
 /* A locked tag needs the password inside the same frame as the read. */
 bool t55xx_radio_read_auth(uint8_t block, uint32_t password,
     const t55xx_demod_t *demod, uint32_t *word) {
+    samples = rf_lf_workspace();
     for (unsigned attempt = 0; attempt < 2; attempt++) {
         transfer.block = block;
         transfer.word = password;
