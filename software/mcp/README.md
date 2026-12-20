@@ -62,6 +62,14 @@ Set `dev_sim("off")`, `dev_fault(0, 0, 0)` and `dev_ble_limit(0)` before a
 real-card pass. The simulated families answer the reader commands from a canned
 fixture and would mask a missing tag.
 
+## Checks
+
+`PYTHONPATH= .venv/bin/pytest -q -m "not hardware"` is the unit suite.
+`PYTHONPATH= .venv/bin/python tests/hardware_smoke.py` drives a flashed dev build
+through the client (sim card, hello, a dropped reply, recovery).
+`PYTHONPATH= .venv/bin/python tests/hardware_browser.py` serves the site and proves
+the device view connects over USB. Both need the device attached and the port free.
+
 ## Rollback
 
 ```sh
