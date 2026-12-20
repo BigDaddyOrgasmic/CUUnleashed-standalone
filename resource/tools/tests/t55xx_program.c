@@ -47,6 +47,8 @@ bool t55xx_radio_read(uint8_t block,
 }
 
 void t55xx_radio_begin(void) {
+    /* Every operation owns its field cycle; nothing nests. */
+    assert(!field_on);
     field_on = true;
 }
 void t55xx_radio_end(void) {
@@ -89,7 +91,7 @@ void t55xx_radio_password(uint32_t word) {
 }
 
 void t55xx_radio_write(uint8_t block, uint32_t word) {
-    assert(block < 8 && writes < sizeof(order));
+    assert(field_on && block < 8 && writes < sizeof(order));
     order[writes++] = block;
     if (locked && !unlocked) {
         return;

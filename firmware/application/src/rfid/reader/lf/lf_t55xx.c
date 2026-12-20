@@ -138,6 +138,27 @@ static uint8_t encode_image(uint16_t type, uint8_t clock, const uint8_t *data,
 /* A password cleaner may leave a blank key behind, so it is tried too. */
 static const uint32_t FACTORY_KEYS[] = {0x20206666u, 0x51243648u, 0x19920427u, 0x00000000u};
 
+/* Each radio operation gets its own field cycle: writes issued late in a long
+ * powered session are accepted but silently ignored by the tag. */
+static bool read_block(uint8_t block, bool locked, uint32_t key,
+    const t55xx_demod_t *demod, uint32_t *word) {
+    t55xx_radio_begin();
+    bool ok = locked ? t55xx_radio_read_auth(block, key, demod, word)
+                     : t55xx_radio_read_here(block, demod, word);
+    t55xx_radio_end();
+    return ok;
+}
+
+static void write_block(uint8_t block, bool locked, uint32_t key, uint32_t word) {
+    t55xx_radio_begin();
+    if (locked) {
+        t55xx_radio_write_auth(block, key, word);
+    } else {
+        t55xx_radio_write_here(block, word);
+    }
+    t55xx_radio_end();
+}
+
 /* The password command opens a protected tag; a full snapshot confirms it. */
 static bool try_password(uint32_t key, t55xx_demod_t *demod) {
     uint8_t probe[LF_T55XX_SNAPSHOT_BYTES];
@@ -258,17 +279,17 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         }
         locked_mode = true;
     }
-    /* A login dies with the field, so every radio call below shares one
-     * powered window; each of them carries the key again. */
-    t55xx_radio_begin();
-    if (locked_mode && !snapshot_in(output, &demod, true, active_key)) {
+    if (locked_mode) {
+        t55xx_radio_begin();
+        bool opened = snapshot_in(output, &demod, true, active_key);
         t55xx_radio_end();
-        return STATUS_CMD_ERR;
+        if (!opened) {
+            return STATUS_CMD_ERR;
+        }
     }
     /* Only the format fields change. Extended, AOR and OTP configurations
      * require separate tools. */
     if (demod.configuration & (0x20000u | 0x200u | 0x100u)) {
-        t55xx_radio_end();
         return STATUS_NOT_IMPLEMENTED;
     }
     bool set_password = (flags & LF_T55XX_FLAG_SET_PASSWORD) != 0;
@@ -280,13 +301,10 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
         desired[0] &= ~T5577_PWD;
     }
     uint32_t existing_password = 0;
-    bool password_readable = locked_mode ?
-        t55xx_radio_read_auth(7, active_key, &demod, &existing_password) :
-        t55xx_radio_read_here(7, &demod, &existing_password);
+    bool password_readable = read_block(7, locked_mode, active_key, &demod, &existing_password);
     uint32_t wanted_password = set_password ? new_password : 0;
     unsigned required = (1u << count) - 1;
     if ((output[2] & required) != required) {
-        t55xx_radio_end();
         return STATUS_CMD_ERR;
     }
     if (demod.modulation <= 1 || ((desired[0] >> 12) & 31) <= 1) {
@@ -294,7 +312,6 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
             if (desired[block] == 0 || desired[block] == UINT32_MAX) {
                 /* Verify data both before and after the configuration changes.
                  * A constant NRZ/PSK1 envelope has no verifiable polarity. */
-                t55xx_radio_end();
                 return STATUS_NOT_IMPLEMENTED;
             }
         }
@@ -313,36 +330,26 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
     num_to_bytes(target_fingerprint, 4, output + 65);
     *length = LF_T55XX_PLAN_BYTES;
     if (operation == 1) {
-        t55xx_radio_end();
         return STATUS_LF_TAG_OK;
     }
     if (bytes_to_num(request + fingerprint_at, 4) != target_fingerprint) {
-        t55xx_radio_end();
         return STATUS_BUSY;
     }
     if (unchanged) {
-        t55xx_radio_end();
         return STATUS_LF_TAG_OK;
     }
     for (uint8_t block = 1; block < count; block++) {
         if (bytes_to_num(output + 4 + block * 4, 4) == desired[block]) {
             continue;
         }
-        if (locked_mode) {
-            t55xx_radio_write_auth(block, active_key, desired[block]);
-        } else {
-            t55xx_radio_write_here(block, desired[block]);
-        }
+        write_block(block, locked_mode, active_key, desired[block]);
         uint32_t actual;
         bool matches = false;
         for (unsigned attempt = 0; attempt < 2 && !matches; attempt++) {
-            matches = locked_mode ?
-                t55xx_radio_read_auth(block, active_key, &demod, &actual) :
-                t55xx_radio_read_here(block, &demod, &actual);
-            matches &= actual == desired[block];
+            matches = read_block(block, locked_mode, active_key, &demod, &actual) &&
+                actual == desired[block];
         }
         if (!matches) {
-            t55xx_radio_end();
             return STATUS_CMD_ERR;
         }
     }
@@ -351,23 +358,16 @@ uint16_t lf_t55xx_command(const uint8_t *request, size_t size,
      * immediately, so every later frame has to carry that one. */
     uint32_t frame_key = active_key;
     if (password_readable && existing_password != wanted_password) {
+        write_block(7, locked_mode, frame_key, wanted_password);
         if (locked_mode) {
-            t55xx_radio_write_auth(7, frame_key, wanted_password);
             frame_key = wanted_password;
-        } else {
-            t55xx_radio_write_here(7, wanted_password);
         }
     }
     /* Commit the new modulation last, after checking every data block under
      * the old configuration. Never repeat a write after an uncertain result. */
     if (desired[0] != demod.configuration) {
-        if (locked_mode) {
-            t55xx_radio_write_auth(0, frame_key, desired[0]);
-        } else {
-            t55xx_radio_write_here(0, desired[0]);
-        }
+        write_block(0, locked_mode, frame_key, desired[0]);
     }
-    t55xx_radio_end();
     uint8_t verified[LF_T55XX_SNAPSHOT_BYTES];
     bool complete = false;
     for (unsigned attempt = 0; attempt < 2 && !complete; attempt++) {
