@@ -1,6 +1,6 @@
 import { Device } from '../device/device.mjs';
 import { withDevice } from '../device/transport.mjs';
-import { prepareLfCopy, programLfCopy, setPasswordAware } from '../device/lf-program.mjs';
+import { prepareLfCopy, programLfCopy } from '../device/lf-program.mjs';
 import { renderLfChip } from './lf-chip.mjs';
 import { lfIdentity } from '../documents/lf.mjs';
 import { encodeSlotImage, typeName } from '../documents/slot-image.mjs';
@@ -107,8 +107,6 @@ export async function copyLfToTag(source, signal, onProgress) {
     passwordHint.hidden = !setSwitch.checked;
     oldPassword.hidden = !setSwitch.checked;
     oldLabel.hidden = !setSwitch.checked;
-    /* A scan of a locked tag only tries the keys while the switch is on. */
-    setPasswordAware(setSwitch.checked);
     const problem = passwordProblem();
     passwordError.textContent = problem.message;
     confirm.disabled = problem.field !== null;

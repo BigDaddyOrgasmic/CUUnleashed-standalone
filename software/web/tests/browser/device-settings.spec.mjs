@@ -206,3 +206,26 @@ test('the catalogue stays hidden while the experimental switch is off', async ({
   await expect(page.locator('#dictionary-catalogue')).toBeHidden();
   await expect(page.locator('#feature-gate-toggle')).toBeVisible();
 });
+
+test('the password scan row lives behind the experimental switch and persists', async ({
+  page,
+  request
+}) => {
+  await request.post('/test/reset');
+  await page.goto('/#device');
+
+  await expect(page.locator('#lf-password-scan-row')).toBeHidden();
+  await page.locator('#feature-gate-toggle').click();
+  await expect(page.locator('#lf-password-scan-row')).toBeVisible();
+  await page.locator('#lf-password-scan').check();
+
+  await page.reload();
+  await page.goto('/#device');
+  await expect(page.locator('#lf-password-scan')).toBeChecked();
+
+  // The gate off hides the row and parks the preference, on brings it back.
+  await page.locator('#feature-gate-toggle').click();
+  await expect(page.locator('#lf-password-scan-row')).toBeHidden();
+  await page.locator('#feature-gate-toggle').click();
+  await expect(page.locator('#lf-password-scan')).toBeChecked();
+});

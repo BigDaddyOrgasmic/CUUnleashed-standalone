@@ -25,6 +25,7 @@ import { $, BLE_PAUSED_TYPES, deviceViews } from './ui/device-view.mjs';
 import { offlineView } from './ui/offline.mjs';
 import { rememberedKeysView } from './ui/remembered-keys.mjs';
 import { featureGateView } from './ui/feature-gate.mjs';
+import { lfPasswordScanView } from './ui/lf-password-scan.mjs';
 import { libraryView } from './ui/library.mjs';
 import { decodeSlot } from './device/slots.mjs';
 import {
@@ -69,6 +70,7 @@ let draftTimer;
 let activeView;
 const rememberedKeys = rememberedKeysView();
 const featureGate = featureGateView();
+lfPasswordScanView();
 const library = libraryView({
   run: workspaceTask,
   notify,
