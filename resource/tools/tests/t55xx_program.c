@@ -76,7 +76,7 @@ bool t55xx_radio_read_auth(uint8_t block, uint32_t key, const t55xx_demod_t *dem
 bool t55xx_radio_read_page(uint8_t page, uint8_t block, const t55xx_demod_t *demod, uint32_t *word) {
     (void)page;
     (void)demod;
-    *word = block == 0 ? lock_bits : 0;
+    *word = block == 1 ? lock_bits : 0;
     return true;
 }
 bool t55xx_radio_detect_auth(uint32_t key, t55xx_demod_t *demod) {
