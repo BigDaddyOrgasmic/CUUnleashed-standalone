@@ -318,12 +318,13 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
         idle = None
         if ctx.device.lease:
             idle = max(0.0, ctx.settings.idle_disconnect_s - (time.monotonic() - ctx.device.last_call))
+        link = getattr(ctx.device.backend, "link", None)
         return {
             **info,
             "session": {"lease": ctx.device.lease, "kind": ctx.device.kind},
             "idle_s": idle,
             "cli_present": ctx.settings.cli.is_file(),
-            "port": ctx.settings.port,
+            "port": getattr(link, "_path", "") or ctx.settings.port,
         }
 
     @server.tool(annotations=ACT, structured_output=True)
@@ -332,7 +333,10 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
         """End the session and close the port."""
         try:
             await _run(ctx.device.end)
+        except (ApiError, DeviceTimeout):
+            pass  # a stale lease still ends locally
         finally:
+            ctx.device.lease = 0
             ctx.device.closed = True
             await _run(ctx.device.backend.close)
         return {"session": 0, "closed": True}
@@ -382,8 +386,9 @@ def _register_device(server: MCPServer, ctx: Context) -> None:
         """End the device lease."""
         try:
             await _run(ctx.device.end)
-        except DeviceTimeout:
+        except (ApiError, DeviceTimeout):
             ctx.device.lease = 0
+            ctx.device.kind = None
         return {"session": ctx.device.lease}
 
     @server.tool(annotations=ACT, structured_output=True)
@@ -619,7 +624,7 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
     async def settings_set(
         json: Annotated[str, Field(description='{"setting": "sleep", "value": 60}')],
     ) -> dict:
-        """Write one setting; the device confirms the save."""
+        """Write one setting; end the session first, the device refuses while busy."""
         try:
             request = json_loads(json)
         except ValueError as exc:
@@ -629,9 +634,12 @@ def _register_rf(server: MCPServer, ctx: Context) -> None:
         setting = request.get("setting")
         key = request.get("key")
         if key is None:
-            if setting not in SETTINGS:
-                raise ToolError(f"unknown setting {setting!r}; one of {', '.join(SETTINGS)}")
-            key = SETTINGS.index(setting)
+            if setting == "pin":
+                key = 8
+            elif setting in SETTINGS:
+                key = SETTINGS.index(setting)
+            else:
+                raise ToolError(f"unknown setting {setting!r}; one of {', '.join(SETTINGS)}, pin")
         if not isinstance(key, int) or not 0 <= key <= 8:
             raise ToolError("key must be 0-8")
         value = request.get("value")
