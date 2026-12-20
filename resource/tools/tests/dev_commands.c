@@ -52,7 +52,50 @@ static void test_log_ring_wraps_and_clears(void) {
     puts("dev log: ok");
 }
 
+static void test_fault_delay_and_drop(void) {
+    dev_cmd_init();
+    uint8_t body[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    body[0] = 7;                 // delay 7 ms
+    body[1] = 0x76;              // force BUSY
+    body[2] = 3;                 // drop the next three replies (the fault reply itself is the first)
+    body[3] = 0; body[4] = 0;    // every command
+    assert(dev_cmd_handle(DATA_CMD_DEV_FAULT, 0, 8, body) != NULL);
+
+    dev_cmd_fault_before(DATA_CMD_HF14A_SCAN);
+    assert(delay_calls == 1 && delay_total == 7);
+
+    data_frame_tx_t *reply = data_frame_make(DATA_CMD_HF14A_SCAN, STATUS_HF_TAG_OK, 0, NULL);
+    assert(!dev_cmd_fault_mutate(reply));      // first reply is dropped
+
+    reply = data_frame_make(DATA_CMD_HF14A_SCAN, STATUS_HF_TAG_OK, 0, NULL);
+    assert(!dev_cmd_fault_mutate(reply));      // second reply is dropped
+
+    reply = data_frame_make(DATA_CMD_HF14A_SCAN, STATUS_HF_TAG_OK, 0, NULL);
+    assert(dev_cmd_fault_mutate(reply));       // status is patched in place
+    assert(tx_buffer[5] == 0x76);
+    assert(tx_buffer[tx.length - 1] == data_frame_lrc(tx_buffer + 9, tx.length - 10));
+    puts("dev fault: ok");
+}
+
+static void test_sim_family(void) {
+    dev_cmd_init();
+    uint8_t family = DEV_SIM_NFCA;
+    assert(dev_cmd_handle(DATA_CMD_DEV_SIM, 0, 1, &family) != NULL);
+    uint16_t status = 0, length = 0;
+    uint8_t out[16];
+    assert(dev_cmd_sim(DATA_CMD_HF14A_SCAN, &status, out, sizeof(out), &length));
+    assert(status == STATUS_HF_TAG_OK && length == 9 && out[0] == 4);
+
+    family = DEV_SIM_EMPTY;
+    dev_cmd_handle(DATA_CMD_DEV_SIM, 0, 1, &family);
+    assert(dev_cmd_sim(DATA_CMD_EM410X_SCAN, &status, out, sizeof(out), &length));
+    assert(status == STATUS_LF_TAG_NO_FOUND && length == 0);
+    puts("dev sim: ok");
+}
+
 int main(void) {
     test_log_ring_wraps_and_clears();
+    test_fault_delay_and_drop();
+    test_sim_family();
     return 0;
 }

@@ -61,8 +61,55 @@ bool dev_cmd_expired(void) {
 }
 
 uint16_t dev_cmd_ble_limit(uint16_t limit) { return limit; }
+
+typedef struct { uint16_t cmd; uint8_t status, length; uint8_t body[16]; } sim_row_t;
+
+static const sim_row_t sim_nfca[] = {
+    {DATA_CMD_HF14A_SCAN, STATUS_HF_TAG_OK, 9,
+     {4, 0xde, 0xad, 0xbe, 0xef, 0x04, 0x00, 0x08, 0x00}},
+};
+static const sim_row_t sim_nfcb[] = {
+    {DATA_CMD_HF14B_SCAN, STATUS_HF_TAG_OK, 12,
+     {0x50, 0x08, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7}},
+};
+static const sim_row_t sim_nfcv[] = {
+    {DATA_CMD_HF15_INVENTORY, STATUS_HF_TAG_OK, 12,
+     {0x00, 0x00, 0x07, 0xde, 0xad, 0xbe, 0xef, 0x04, 0x00, 0x00, 0x00, 0x01}},
+};
+static const sim_row_t sim_em410x[] = {
+    {DATA_CMD_EM410X_SCAN, STATUS_LF_TAG_OK, 7, {0x00, 0x64, 1, 2, 3, 4, 5}},
+};
+static const sim_row_t sim_empty[] = {
+    {DATA_CMD_HF14A_SCAN, STATUS_HF_TAG_NO, 0, {0}},
+    {DATA_CMD_HF14B_SCAN, STATUS_HF_TAG_NO, 0, {0}},
+    {DATA_CMD_HF15_INVENTORY, STATUS_HF_TAG_NO, 0, {0}},
+    {DATA_CMD_EM410X_SCAN, STATUS_LF_TAG_NO_FOUND, 0, {0}},
+};
+
+static uint8_t sim_family;
+
+static const sim_row_t *sim_lookup(uint16_t cmd) {
+    const sim_row_t *table = NULL;
+    size_t rows = 0;
+    switch (sim_family) {
+    case DEV_SIM_NFCA: table = sim_nfca; rows = 1; break;
+    case DEV_SIM_NFCB: table = sim_nfcb; rows = 1; break;
+    case DEV_SIM_NFCV: table = sim_nfcv; rows = 1; break;
+    case DEV_SIM_EM410X: table = sim_em410x; rows = 1; break;
+    case DEV_SIM_EMPTY: table = sim_empty; rows = 4; break;
+    default: return NULL;
+    }
+    for (size_t i = 0; i < rows; i++) if (table[i].cmd == cmd) return &table[i];
+    return NULL;
+}
+
 bool dev_cmd_sim(uint16_t cmd, uint16_t *status, uint8_t *output, size_t capacity, uint16_t *length) {
-    (void)cmd; (void)status; (void)output; (void)capacity; (void)length; return false;
+    const sim_row_t *row = sim_lookup(cmd);
+    if (!row || row->length > capacity) return false;
+    memcpy(output, row->body, row->length);
+    *status = row->status;
+    *length = row->length;
+    return true;
 }
 
 data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
@@ -75,6 +122,12 @@ data_frame_tx_t *dev_cmd_handle(uint16_t cmd, uint16_t status, uint16_t length, 
         fault_set_at = now_ms;
         dev_cmd_log(6, fault.status);
         if (fault.drop) fault.drop--;   // the fault reply itself consumes one
+        return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
+    }
+    if (cmd == DATA_CMD_DEV_SIM) {
+        if (length != 1 || data[0] > DEV_SIM_EMPTY) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        sim_family = data[0];
+        dev_cmd_log(7, sim_family);
         return data_frame_make(cmd, STATUS_SUCCESS, 0, NULL);
     }
     if (cmd == DATA_CMD_DEV_LOG) {
