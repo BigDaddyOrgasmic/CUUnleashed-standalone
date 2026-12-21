@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-repo=${REPO:-/home/boi/.hermes/src/cu-unleashed}
+repo=${REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 elf=$repo/firmware/objects/application.out
 [ -f "$elf" ] || { echo "build first"; exit 2; }
 read -r text data bss _ < <(arm-none-eabi-size "$elf" | awk 'NR==2 {print $1, $2, $3}')

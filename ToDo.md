@@ -191,6 +191,14 @@ and its file evidence.
 
 ## 11. Later
 
+- [ ] Review the public README, `AGENTS.md` and the file set before a release: the whole branch
+      went to GitHub unreviewed, host paths included. `AGENTS.md` and the size gate are portable
+      now, the rest is unread.
+- [ ] Give `dev_sim` a canned Classic 1K image. It only fakes the scan families, so the app finds
+      the simulated card (correct UID/ATQA/SAK) and the Studio read then ends in "Card not found".
+      Needs auth and block-read answers in the fixture.
+- [ ] Device-side JSON-RPC at 1510 (plan Phase 7): flat-object tokenizer, `tools/list` +
+      `tools/call`, stdio shim `cu-device-mcp`. `dev_mcp` answers `NOT_IMPLEMENTED` until then.
 - [ ] Stuck API state after an RF-only boot. `POST /api/session` answers 409 while `/api/status`
       reports `busy:false`, so every HTTP client is locked out and only a frame-path bootloader
       entry still works: `rf_only_boot` (set on an NFC-field reset, `ble_main.c`) makes

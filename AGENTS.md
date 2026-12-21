@@ -29,10 +29,8 @@ task backlog).
 ## Setup
 
 `./dev` names every missing tool and exits. Firmware builds need `arm-none-eabi-gcc`, `nrfutil`
-with `nrf5sdk-tools`, `mergehex`, `zip`, `zopfli`; on this host they are in
-`/home/boi/.hermes/toolchains/bin` (put it on `PATH`, and use
-`/home/boi/.hermes/toolchains/py/bin/python` for the test suites, it carries `cryptography`).
-Web work: `cd software/web && npm ci`.
+with `nrf5sdk-tools`, `mergehex`, `zip` and `zopfli`, all on `PATH`. The test suites need a Python
+with `cryptography`. Web work: `cd software/web && npm ci`.
 
 ## Build, flash, serve
 
@@ -45,9 +43,9 @@ Web work: `cd software/web && npm ci`.
 ./dev build --dev      # also compiles the dev command group 1500-1510
 ```
 
-The sandbox has no USB passthrough and no route to `192.168.16.1`: build and stage here, flash and
-bench on the host. `firmware/build.sh` refuses without `.cache/web/assets/web_assets.h`, which
-`./dev cdn` (or any `./dev build`) produces.
+Run USB and RF work on a machine with the device attached. A container without USB passthrough or a
+route to `192.168.16.1` can still build and stage. `firmware/build.sh` refuses without
+`.cache/web/assets/web_assets.h`, which `./dev cdn` (or any `./dev build`) produces.
 
 ## Tests and checks
 
