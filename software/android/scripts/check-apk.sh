@@ -24,4 +24,14 @@ flag=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" |
 
 size=$(wc -c < "$apk")
 [ "$size" -le 3000000 ] || { echo "APK is $size bytes, budget 3000000"; exit 1; }
+
+# The signing key must stay the published one: an update only installs over a
+# build with the same certificate, and a swap forces every user to reinstall.
+recorded=$(dirname "$0")/../signer.sha256
+if [ -f "$recorded" ]; then
+  want=$(tr -d '[:space:]' < "$recorded")
+  got=$("$tools/apksigner" verify --print-certs "$apk" |
+    sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d '[:space:]')
+  [ "$got" = "$want" ] || { echo "signer $got, expected $want"; exit 1; }
+fi
 echo "apk gates ok: $permissions permissions, package $package, $size bytes"

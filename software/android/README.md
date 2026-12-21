@@ -43,8 +43,9 @@ SHA-256 of the release certificate. Every release body repeats it next to the AP
 
     c0ae730b97024fa44ec6a66fac5be5f72d98fb9841bd083debbbcf137f83cd0b
 
-A debug build signed with the local `~/.config/chameleon-app/release.jks` has a different
-certificate; only the certificate above can update an installed release.
+A debug build signed with another keystore has a different certificate; only the certificate
+above can update an installed release. `make apk` uses the release keystore above by default and
+`scripts/check-apk.sh` fails when the signer differs from `signer.sha256`.
 
 ## Release keystore
 

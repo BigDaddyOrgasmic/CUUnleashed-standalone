@@ -15,7 +15,7 @@ D8 := $(BUILD_TOOLS)/d8
 ZIPALIGN := $(BUILD_TOOLS)/zipalign
 APKSIGNER := $(BUILD_TOOLS)/apksigner
 
-KEYSTORE ?= $(HOME)/.config/chameleon-app/release.jks
+KEYSTORE ?= $(HOME)/.hermes/keystore/release.jks
 KEY_ALIAS ?= chameleon
 VERSION_CODE ?= 1000
 VERSION_NAME ?= 2.2.0-app.1
